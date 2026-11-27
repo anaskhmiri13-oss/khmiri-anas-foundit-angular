@@ -1,7 +1,7 @@
 # Cahier des charges — FoundIt
 
 **Version :** 1.1  
-**État :** proposition de finalisation — validation globale en attente  
+**État :** validé par le responsable du projet le 27/11/2026  
 **Périmètre :** plateforme publique générale  
 **Langue de l'interface :** à confirmer lors de la conception UI/UX  
 **Authentification :** JWT — rôles `MEMBER` et `ADMIN`  
@@ -681,4 +681,4 @@ Le cahier des charges définit les acteurs, les fonctionnalités, les règles m�
 
 Il sert de référence aux diagrammes UML, au modèle relationnel PostgreSQL, à l'API REST, à l'application Angular, aux tests et au déploiement Docker.
 
-**Statut du document :** proposition de finalisation en attente de validation globale par le responsable du projet.
+**Statut du document :** cahier des charges v1.1 validé par le responsable du projet le 27/11/2026.
