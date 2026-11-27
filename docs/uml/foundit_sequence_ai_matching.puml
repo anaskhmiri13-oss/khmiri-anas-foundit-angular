@@ -45,19 +45,20 @@ else Annonce source éligible
     Matching -> Client : rank(source, candidates, topK=5)
     Client -> Client : Construire DTO avec titres\net descriptions uniquement
     Client -> AI : POST /matching/rank\n(réseau Docker interne)
-    activate AI
-    AI -> TextService : rank(request)
-    activate TextService
-    TextService -> Model : encode(source + candidates)
-    activate Model
-    Model --> TextService : Sentence embeddings
-    deactivate Model
-    TextService -> TextService : Calculer similarités cosinus\net classer les candidates
-    TextService --> AI : Top 5 (reportId, rank, score)
-    deactivate TextService
-    AI --> Client : 200 OK + suggestions
-    deactivate AI
+
     alt Service IA disponible
+      activate AI
+      AI -> TextService : rank(request)
+      activate TextService
+      TextService -> Model : encode(source + candidates)
+      activate Model
+      Model --> TextService : Sentence embeddings
+      deactivate Model
+      TextService -> TextService : Calculer similarités cosinus\net classer les candidates
+      TextService --> AI : Top 5 (reportId, rank, score)
+      deactivate TextService
+      AI --> Client : 200 OK + suggestions
+      deactivate AI
       Client --> Matching : Suggestions classées
       Matching -> DB : Charger les champs publics des\nannonces candidates retenues
       DB --> Matching : Détails publics
