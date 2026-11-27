@@ -57,24 +57,24 @@ else Annonce source éligible
     deactivate TextService
     AI --> Client : 200 OK + suggestions
     deactivate AI
-    Client --> Matching : Suggestions classées
-    Matching -> DB : Charger les champs publics des\nannonces candidates retenues
-    DB --> Matching : Détails publics
-    Matching --> API : Top 5 avec rang et score
-    API --> UI : 200 OK + matches
-    UI --> Member : Afficher les correspondances potentielles
+    alt Service IA disponible
+      Client --> Matching : Suggestions classées
+      Matching -> DB : Charger les champs publics des\nannonces candidates retenues
+      DB --> Matching : Détails publics
+      Matching --> API : Top 5 avec rang et score
+      API --> UI : 200 OK + matches
+      UI --> Member : Afficher les correspondances potentielles
+    else Service IA indisponible ou délai dépassé
+      Client --> Matching : AI_SERVICE_UNAVAILABLE
+      Matching --> API : Erreur de dépendance
+      API --> UI : 503 Service Unavailable\n(code MATCHING_SERVICE_UNAVAILABLE)
+      UI --> Member : Afficher une indisponibilité temporaire\net proposer la recherche classique
+    end
   end
 end
 deactivate DB
 deactivate Matching
 deactivate API
-
-alt Service IA indisponible ou délai dépassé
-  Client --> Matching : AI_SERVICE_UNAVAILABLE
-  Matching --> API : Erreur de dépendance
-  API --> UI : 503 Service Unavailable\n(code MATCHING_SERVICE_UNAVAILABLE)
-  UI --> Member : Afficher une indisponibilité temporaire\net proposer la recherche classique
-end
 
 note over Matching,DB
   Express reste responsable de l'authentification,
