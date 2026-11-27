@@ -188,9 +188,9 @@ Le fichier `foundit_prisma_schema.prisma` fournit une représentation des mêmes
 - Les types `String @db.Uuid`, `DateTime @db.Date` et `DateTime @db.Timestamptz(6)` correspondent aux types physiques.
 - Les relations Prisma reflètent exactement les six relations FK.
 - Les index ordinaires sont déclarés avec `@@index`.
-- Le CHECK de complétion, le trigger `updated_at` et l'index unique partiel des demandes acceptées sont conservés dans le SQL de migration, car ils nécessitent du SQL spécifique.
+- Le CHECK de complétion et les triggers `updated_at` sont conservés dans le SQL de migration. L'index unique partiel des demandes ACCEPTED est aussi déclaré dans le schéma Prisma avec la fonctionnalité Preview partialIndexes (Prisma ORM 7.4+), et figure dans le DDL PostgreSQL de référence.
 
-Le fichier Prisma est un brouillon de conception placé dans `docs/database/`. Il sera déplacé vers `backend/prisma/schema.prisma` lorsque le backend sera initialisé et que la version de Prisma sera fixée.
+Le fichier Prisma est un brouillon de conception placé dans `docs/database/`. Il cible le générateur prisma-client de Prisma ORM 7 et active la fonctionnalité Preview partialIndexes disponible à partir de Prisma 7.4. Avec Prisma ORM 7, l'URL de connexion sera configurée dans prisma.config.ts plutôt que dans le bloc datasource. Le fichier sera déplacé vers `backend/prisma/schema.prisma` lorsque le backend sera initialisé ; le chemin de sortie du client généré et le fichier de configuration seront alors adaptés à l'arborescence réelle.
 
 ## 8. Fichiers du livrable
 
