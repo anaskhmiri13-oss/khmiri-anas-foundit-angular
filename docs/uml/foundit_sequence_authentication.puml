@@ -1,0 +1,91 @@
+@startuml
+title FoundIt AI — Séquence d'inscription et de connexion
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Visiteur / membre" as User
+boundary "Interface Angular" as UI
+control "API Express\nAuthController" as API
+control "AuthService" as Auth
+database "PostgreSQL" as DB
+control "PasswordHasher" as Hash
+control "JwtService" as JWT
+
+== Inscription ==
+User -> UI : Remplir le formulaire d'inscription
+UI -> UI : Valider les champs côté client
+UI -> API : POST /api/auth/register\n(fullName, email, password, phone?)
+activate API
+API -> Auth : register(dto)
+activate Auth
+Auth -> Auth : Normaliser l'e-mail et valider les données
+Auth -> DB : SELECT user WHERE email = ?
+activate DB
+DB --> Auth : Résultat de recherche
+deactivate DB
+
+alt E-mail déjà utilisé
+  Auth --> API : Erreur EMAIL_ALREADY_USED
+  API --> UI : 409 Conflict
+  UI --> User : Afficher l'erreur sur l'e-mail
+else E-mail disponible
+  Auth -> Hash : hash(password)
+  Hash --> Auth : passwordHash
+  Auth -> DB : INSERT users\n(role=MEMBER, accountStatus=ACTIVE)
+  activate DB
+  DB --> Auth : User créé
+  deactivate DB
+  Auth --> API : User public créé
+  API --> UI : 201 Created
+  UI --> User : Confirmer l'inscription\net demander la connexion
+end
+deactivate Auth
+deactivate API
+
+== Connexion ==
+User -> UI : Saisir e-mail et mot de passe
+UI -> API : POST /api/auth/login\n(email, password)
+activate API
+API -> Auth : login(credentials)
+activate Auth
+Auth -> DB : SELECT user WHERE email = ?
+activate DB
+DB --> Auth : User ou aucun résultat
+deactivate DB
+
+alt Compte absent ou mot de passe incorrect
+  Auth --> API : Identifiants invalides
+  API --> UI : 401 Unauthorized
+  UI --> User : Afficher un message générique
+else Compte suspendu
+  Auth --> API : ACCOUNT_SUSPENDED
+  API --> UI : 403 Forbidden
+  UI --> User : Informer que le compte est suspendu
+else Compte actif et mot de passe valide
+  Auth -> Hash : verify(password, passwordHash)
+  Hash --> Auth : true
+  Auth -> JWT : Signer un JWT
+  JWT --> Auth : accessToken
+  Auth --> API : User public + token
+  API --> UI : 200 OK
+  UI -> UI : Établir la session côté client
+  UI --> User : Ouvrir l'espace membre
+end
+deactivate Auth
+deactivate API
+
+note over API,JWT
+  Le rôle fourni lors de l'inscription
+  n'est jamais accepté depuis le client :
+  le backend impose MEMBER.
+  Aucun mot de passe ni JWT n'est journalisé.
+end note
+
+note over UI,API
+  La durée JWT, le stockage du token et
+  l'éventuelle révocation à la déconnexion
+  sont fixés lors de l'implémentation sécurité.
+end note
+@enduml
