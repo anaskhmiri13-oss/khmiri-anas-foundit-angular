@@ -2,13 +2,17 @@
 // The custom SQL migration remains authoritative for CHECK constraints,
 // updated_at triggers, and the partial unique index on ACCEPTED claims.
 
+// Target: Prisma ORM 7.4+ (partialIndexes is a Preview feature in the v7 line).
+// The output path is provisional while this file lives in docs/database/.
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client"
+  output          = "./generated"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  // Prisma ORM 7 reads the connection URL from prisma.config.ts.
 }
 
 enum UserRole {
@@ -164,6 +168,7 @@ model Claim {
 
   @@index([itemReportId, status, createdAt(sort: Desc)], map: "claims_report_status_created_idx")
   @@index([claimantId, createdAt(sort: Desc)], map: "claims_claimant_created_idx")
+  @@unique([itemReportId], where: { status: ACCEPTED }, map: "claims_one_active_accepted_per_report_uk")
   @@map("claims")
 }
 
