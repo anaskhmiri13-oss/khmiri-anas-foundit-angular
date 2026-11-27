@@ -1,0 +1,309 @@
+@startuml
+title FoundIt AI — Diagramme de classes métier et services
+left to right direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #475569
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+skinparam package {
+  BorderColor #94A3B8
+  FontColor #334155
+}
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+package "Entités métier persistées" {
+  package "Identité et accès" {
+    class User <<entity>> {
+      - id : Identifier
+      - fullName : String
+      - email : String
+      - passwordHash : String
+      - phone : String
+      - sharePhoneAfterAcceptance : Boolean = false
+      - role : UserRole = MEMBER
+      - accountStatus : AccountStatus = ACTIVE
+      - createdAt : DateTime
+      - updatedAt : DateTime
+    }
+  }
+
+  package "Annonces et interactions" {
+    class Category <<entity>> {
+      - id : Identifier
+      - name : String
+      - description : String
+      - isActive : Boolean = true
+      - createdAt : DateTime
+      - updatedAt : DateTime
+    }
+
+    class ItemReport <<entity>> {
+      - id : Identifier
+      - title : String
+      - description : Text
+      - type : ItemType
+      - country : String
+      - city : String
+      - locationDetails : String
+      - itemDate : Date
+      - imageUrl : String
+      - moderationStatus : ModerationStatus = PENDING
+      - resolutionStatus : ResolutionStatus = OPEN
+      - createdAt : DateTime
+      - updatedAt : DateTime
+      - deletedAt : DateTime
+    }
+
+    class Claim <<entity>> {
+      - id : Identifier
+      - type : ClaimType
+      - message : Text
+      - proofDetails : Text
+      - status : ClaimStatus = PENDING
+      - ownerConfirmedAt : DateTime
+      - claimantConfirmedAt : DateTime
+      - createdAt : DateTime
+      - updatedAt : DateTime
+    }
+
+    class ContentFlag <<entity>> {
+      - id : Identifier
+      - reason : FlagReason
+      - details : Text
+      - status : FlagStatus = PENDING
+      - createdAt : DateTime
+      - updatedAt : DateTime
+    }
+  }
+}
+
+package "Énumérations métier" {
+  enum UserRole {
+    MEMBER
+    ADMIN
+  }
+
+  enum AccountStatus {
+    ACTIVE
+    SUSPENDED
+  }
+
+  enum ItemType {
+    LOST
+    FOUND
+  }
+
+  enum ModerationStatus {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+
+  enum ResolutionStatus {
+    OPEN
+    IN_PROGRESS
+    RESOLVED
+  }
+
+  enum ClaimType {
+    OWNER_CLAIM
+    FINDER_SIGNAL
+  }
+
+  enum ClaimStatus {
+    PENDING
+    ACCEPTED
+    REJECTED
+    CANCELLED
+    COMPLETED
+  }
+
+  enum FlagReason {
+    SPAM
+    INAPPROPRIATE
+    FRAUD
+    DUPLICATE
+    OTHER
+  }
+
+  enum FlagStatus {
+    PENDING
+    UNDER_REVIEW
+    ACTION_TAKEN
+    DISMISSED
+  }
+}
+
+package "Services applicatifs — backend Express (non persistés)" {
+  class MatchingService <<service>> {
+    + getSuggestions(memberId: Identifier, reportId: Identifier) : List<MatchSuggestion>
+    - validateAccess(memberId: Identifier, reportId: Identifier) : void
+    - selectEligibleCandidates(report: ItemReport) : List<ItemReport>
+  }
+
+  class AiMatchingClient <<adapter>> {
+    + rank(request: MatchingRequest) : List<MatchSuggestion>
+  }
+}
+
+package "Contrats d'échange — DTO temporaires" {
+  class MatchingRequest <<DTO>> {
+    + sourceReportId : Identifier
+    + sourceTitle : String
+    + sourceDescription : Text
+    + candidates : List<MatchingCandidateInput>
+    + topK : Integer = 5
+  }
+
+  class MatchingCandidateInput <<DTO>> {
+    + reportId : Identifier
+    + title : String
+    + description : Text
+  }
+
+  class MatchSuggestion <<DTO>> {
+    + reportId : Identifier
+    + rank : Integer
+    + similarityScore : Float
+  }
+}
+
+package "Service IA — Python / FastAPI (non persisté)" {
+  class TextMatchingService <<service>> {
+    + rank(request: MatchingRequest) : List<MatchSuggestion>
+  }
+
+  class MultilingualSentenceEncoder <<model>> {
+    - modelName : String
+    - modelVersion : String
+    + encode(texts: List<String>) : List<Vector<Float>>
+    + cosineSimilarity(left: Vector<Float>, right: Vector<Float>) : Float
+  }
+}
+
+' Associations des entités métier et cardinalités.
+User "1" -- "0..*" ItemReport : publie
+Category "1" -- "0..*" ItemReport : classe
+User "1" -- "0..*" Claim : soumet
+ItemReport "1" -- "0..*" Claim : reçoit
+User "1" -- "0..*" ContentFlag : crée
+ItemReport "1" -- "0..*" ContentFlag : est signalée par
+
+' Flux de matching : orchestration côté Express, calcul côté Python.
+MatchingService ..> User : vérifie le membre
+MatchingService ..> ItemReport : valide la source et sélectionne les candidates
+MatchingService --> AiMatchingClient : demande le classement
+MatchingService ..> MatchSuggestion : retourne le Top 5
+
+AiMatchingClient ..> MatchingRequest : construit le payload
+AiMatchingClient --> TextMatchingService : POST /matching/rank\n(réseau interne)
+MatchingRequest "1" *-- "0..*" MatchingCandidateInput : candidates
+TextMatchingService --> MultilingualSentenceEncoder : utilise
+TextMatchingService ..> MatchingRequest : reçoit
+TextMatchingService ..> MatchSuggestion : renvoie
+MatchSuggestion ..> ItemReport : référence la candidate par reportId
+
+note right of User
+  email est unique.
+  Le rôle ADMIN est attribué par
+  un mécanisme contrôlé côté serveur
+  et jamais à l'inscription publique.
+
+  phone est facultatif.
+  Le téléphone n'est partagé qu'après
+  acceptation d'une demande et avec
+  le consentement de son propriétaire.
+end note
+
+note bottom of ItemReport
+  Règles principales :
+  - toute nouvelle annonce est PENDING ;
+  - seules les annonces APPROVED sont publiques ;
+  - une demande exige une annonce APPROVED et OPEN ;
+  - une annonce RESOLVED ne reçoit plus de demande.
+
+  locationDetails, imageUrl et deletedAt
+  sont facultatifs.
+  Les images ne sont pas analysées par l'IA.
+end note
+
+note right of Claim
+  Cohérence du type :
+  - OWNER_CLAIM -> annonce FOUND ;
+  - FINDER_SIGNAL -> annonce LOST.
+
+  Le claimant ne peut pas être l'auteur
+  de l'annonce concernée.
+
+  proofDetails est facultatif et privé.
+  ownerConfirmedAt correspond à la
+  confirmation de l'auteur de l'annonce ;
+  claimantConfirmedAt à celle du demandeur.
+  COMPLETED exige les deux confirmations.
+end note
+
+note bottom of ContentFlag
+  details est facultatif.
+  Le reporter ne peut pas signaler
+  sa propre annonce.
+
+  Un signalement ne masque pas
+  automatiquement l'annonce : la décision
+  de modération appartient à l'ADMIN.
+end note
+
+note bottom of Claim
+  Contrainte métier :
+  une seule demande ACCEPTED active
+  au maximum par annonce.
+  L'acceptation met l'annonce IN_PROGRESS ;
+  la double confirmation la met RESOLVED.
+end note
+
+note bottom of MatchingService
+  Préconditions :
+  - membre authentifié et actif ;
+  - membre propriétaire de l'annonce source ;
+  - annonce source APPROVED et non résolue.
+
+  Candidats sélectionnés côté backend :
+  - type opposé (LOST/FOUND) ;
+  - APPROVED et non résolus ;
+  - annonce source exclue.
+  Les champs transmis sont uniquement
+  les titres et descriptions publics.
+end note
+
+note bottom of TextMatchingService
+  Le même encodeur multilingue traite
+  les textes français et anglais.
+  Il est pré-entraîné puis adapté
+  (fine-tuning) avec PyTorch.
+  Le Transformer n'est pas entraîné
+  depuis zéro.
+end note
+
+note right of MatchSuggestion
+  Objet de réponse temporaire :
+  - au maximum cinq suggestions ;
+  - score = similarité cosinus ;
+  - score non calibré comme probabilité.
+
+  Les suggestions ne prouvent pas
+  que deux annonces concernent le même objet.
+  Aucune donnée de matching n'est
+  persistée en base dans la V1.2.
+end note
+
+@enduml

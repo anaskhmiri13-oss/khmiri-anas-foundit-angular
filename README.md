@@ -53,6 +53,8 @@ Le dépôt est en phase de conception. Le cahier des charges FoundIt AI v1.2 est
 - [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml)
 - [Cas d'utilisation détaillés du membre](docs/uml/foundit_use_case_member.puml)
 - [Cas d'utilisation détaillés de l'administrateur](docs/uml/foundit_use_case_admin.puml)
+- [Diagramme de classes FoundIt AI](docs/uml/foundit_class_diagram.puml)
+- [Notes de conception du diagramme de classes](docs/uml/foundit_class_diagram_notes.md)
 - `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
 

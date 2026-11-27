@@ -30,6 +30,15 @@ Les diagrammes sont maintenus sous forme de fichiers PlantUML (`.puml`) afin de 
 - Les spécialisations de cas d'utilisation représentent les variantes LOST/FOUND et OWNER_CLAIM/FINDER_SIGNAL.
 - Les notes précisent les préconditions et règles métier qui ne doivent pas être interprétées comme de simples relations entre cas.
 
+## Diagramme de classes
+
+| Fichier | Contenu |
+|---|---|
+| [foundit_class_diagram.puml](foundit_class_diagram.puml) | Cinq entités métier et neuf énumérations, complétées par les services de matching, le client interne et les DTO temporaires. |
+| [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Dictionnaire des classes, flux IA, cardinalités, règles métier et décisions réservées au modèle relationnel. |
+
+Les classes `MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` sont des DTO non persistés. Aucun nouveau tableau PostgreSQL n'est créé pour les scores ou suggestions dans la V1.2.
+
 ## Prévisualisation et export
 
 Dans VS Code :
