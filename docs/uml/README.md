@@ -10,14 +10,19 @@ Les diagrammes sont maintenus sous forme de fichiers PlantUML (`.puml`) afin de 
 | [foundit_use_case_member.puml](foundit_use_case_member.puml) | Détail des parcours du membre : compte, annonces, demandes et restitution. |
 | [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Détail des opérations d'administration : utilisateurs, modération, catégories et signalements. |
 
-## Conventions retenues
+## Diagramme de classes
 
-- `Visiteur` représente les fonctionnalités publiques.
-- `Membre (MEMBER)` hérite des fonctionnalités publiques.
-- `Administrateur (ADMIN)` hérite des fonctionnalités du membre.
-- Les relations `<<extend>>` représentent des comportements optionnels déclenchés dans certains scénarios.
-- Les spécialisations de cas d'utilisation représentent les variantes LOST/FOUND et OWNER_CLAIM/FINDER_SIGNAL.
-- Les notes précisent les préconditions et règles métier qui ne doivent pas être interprétées comme de simples relations entre cas.
+- [foundit_class_diagram.puml](foundit_class_diagram.puml) : classes métier, attributs, énumérations, associations et cardinalités.
+- [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) : dictionnaire des classes, règles métier, choix de modélisation et décisions réservées au modèle relationnel.
+
+## Conventions et modélisation
+
+- `User` porte le rôle `MEMBER` ou `ADMIN` ; ces rôles ne sont pas deux classes séparées.
+- `ItemReport` porte le type `LOST` ou `FOUND`.
+- `Claim` porte le type `OWNER_CLAIM` ou `FINDER_SIGNAL`.
+- Les statuts de modération et de résolution d'une annonce sont séparés.
+- Les cardinalités sont exprimées explicitement sur les associations.
+- Les notes du diagramme décrivent les contraintes métier qui ne sont pas représentées par une simple association UML.
 
 ## Prévisualisation et export
 
@@ -30,8 +35,9 @@ Dans VS Code :
 5. Exécuter `PlantUML: Export Current Diagram` et choisir SVG ; produire également un PNG pour la consultation.
 6. Enregistrer les exports à côté des sources, avec le même nom de base.
 
-Les exports SVG/PNG seront ajoutés au dépôt après vérification du rendu local.
+Les exports graphiques seront ajoutés au dépôt après vérification du rendu local.
 
-## Référence fonctionnelle
+## Références fonctionnelles
 
-Les cas d'utilisation sont dérivés du cahier des charges FoundIt v1.1 validé par le responsable du projet.
+- Cahier des charges FoundIt v1.1 validé le 27/11/2026.
+- Diagrammes de cas d'utilisation validés par le responsable du projet.
