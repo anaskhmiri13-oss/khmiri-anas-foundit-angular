@@ -1,0 +1,126 @@
+@startuml
+title FoundIt AI — Modèle relationnel PostgreSQL
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
+
+entity "users" as users {
+  * id : UUID <<PK>>
+  --
+  full_name : VARCHAR(120)
+  email : VARCHAR(255) <<UK>>
+  password_hash : VARCHAR(255)
+  phone : VARCHAR(30) <<nullable>>
+  share_phone_after_acceptance : BOOLEAN
+  role : user_role
+  account_status : account_status
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "categories" as categories {
+  * id : UUID <<PK>>
+  --
+  name : VARCHAR(80) <<UK>>
+  description : TEXT <<nullable>>
+  is_active : BOOLEAN
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "item_reports" as item_reports {
+  * id : UUID <<PK>>
+  --
+  title : VARCHAR(160)
+  description : TEXT
+  type : item_type
+  country : VARCHAR(100)
+  city : VARCHAR(100)
+  location_details : TEXT <<nullable>>
+  item_date : DATE
+  image_url : TEXT <<nullable>>
+  moderation_status : moderation_status
+  resolution_status : resolution_status
+  user_id : UUID <<FK>>
+  category_id : UUID <<FK>>
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+  deleted_at : TIMESTAMPTZ <<nullable>>
+}
+
+entity "claims" as claims {
+  * id : UUID <<PK>>
+  --
+  type : claim_type
+  message : TEXT
+  proof_details : TEXT <<nullable>>
+  status : claim_status
+  item_report_id : UUID <<FK>>
+  claimant_id : UUID <<FK>>
+  owner_confirmed_at : TIMESTAMPTZ <<nullable>>
+  claimant_confirmed_at : TIMESTAMPTZ <<nullable>>
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+entity "content_flags" as content_flags {
+  * id : UUID <<PK>>
+  --
+  reporter_id : UUID <<FK>>
+  item_report_id : UUID <<FK>>
+  reason : flag_reason
+  details : TEXT <<nullable>>
+  status : flag_status
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+}
+
+users ||--o{ item_reports : "auteur / user_id"
+categories ||--o{ item_reports : "catégorie / category_id"
+users ||--o{ claims : "demandeur / claimant_id"
+item_reports ||--o{ claims : "annonce / item_report_id"
+users ||--o{ content_flags : "signaleur / reporter_id"
+item_reports ||--o{ content_flags : "annonce signalée / item_report_id"
+
+note right of claims
+  Contrainte spéciale :
+  un seul claim ACCEPTED actif
+  par item_report_id (index unique partiel).
+
+  COMPLETED exige les deux
+  dates de confirmation.
+end note
+
+note bottom of item_reports
+  Suppression logique via deleted_at.
+  Les images restent facultatives.
+  Seules les annonces APPROVED,
+  non RESOLVED et non supprimées
+  sont visibles publiquement.
+end note
+
+note bottom of content_flags
+  Un signalement ne masque pas
+  automatiquement l'annonce.
+  La décision de modération
+  appartient à ADMIN.
+end note
+
+note left of users
+  Les cinq tables sont persistées.
+  Les résultats IA, embeddings et scores
+  restent des DTO temporaires dans V1.2 :
+  aucune table de matching n'est créée.
+end note
+
+@enduml
