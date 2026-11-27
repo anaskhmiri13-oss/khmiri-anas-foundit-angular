@@ -8,21 +8,27 @@ skinparam linetype ortho
 skinparam defaultFontName Arial
 skinparam classAttributeIconSize 0
 skinparam ArrowColor #475569
-skinparam ClassBorderColor #334155
-skinparam ClassBackgroundColor #F8FAFC
-skinparam ClassFontColor #0F172A
-skinparam PackageBorderColor #94A3B8
-skinparam PackageFontColor #334155
-skinparam NoteBackgroundColor #FFFBEB
-skinparam NoteBorderColor #B45309
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+skinparam package {
+  BorderColor #94A3B8
+  FontColor #334155
+}
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
 
 package "Identité et accès" {
   class User <<entity>> {
     - id : Identifier
     - fullName : String
-    - email : String {unique}
+    - email : String
     - passwordHash : String
-    - phone : String [0..1]
+    - phone : String
     - sharePhoneAfterAcceptance : Boolean = false
     - role : UserRole = MEMBER
     - accountStatus : AccountStatus = ACTIVE
@@ -34,8 +40,8 @@ package "Identité et accès" {
 package "Annonces et interactions" {
   class Category <<entity>> {
     - id : Identifier
-    - name : String {unique}
-    - description : String [0..1]
+    - name : String
+    - description : String
     - isActive : Boolean = true
     - createdAt : DateTime
     - updatedAt : DateTime
@@ -48,9 +54,9 @@ package "Annonces et interactions" {
     - type : ItemType
     - country : String
     - city : String
-    - locationDetails : String [0..1]
+    - locationDetails : String
     - itemDate : Date
-    - imageUrl : String [0..1]
+    - imageUrl : String
     - moderationStatus : ModerationStatus = PENDING
     - resolutionStatus : ResolutionStatus = OPEN
     - createdAt : DateTime
@@ -61,10 +67,10 @@ package "Annonces et interactions" {
     - id : Identifier
     - type : ClaimType
     - message : Text
-    - proofDetails : Text [0..1] <<private>>
+    - proofDetails : Text
     - status : ClaimStatus = PENDING
-    - ownerConfirmedAt : DateTime [0..1]
-    - claimantConfirmedAt : DateTime [0..1]
+    - ownerConfirmedAt : DateTime
+    - claimantConfirmedAt : DateTime
     - createdAt : DateTime
     - updatedAt : DateTime
   }
@@ -72,7 +78,7 @@ package "Annonces et interactions" {
   class ContentFlag <<entity>> {
     - id : Identifier
     - reason : FlagReason
-    - details : Text [0..1]
+    - details : Text
     - status : FlagStatus = PENDING
     - createdAt : DateTime
     - updatedAt : DateTime
@@ -145,10 +151,12 @@ User "1" -- "0..*" ContentFlag : crée
 ItemReport "1" -- "0..*" ContentFlag : est signalée par
 
 note right of User
+  email est unique.
   Le rôle ADMIN est attribué par
-  un mécanisme contrôlé côté serveur.
-  Il n'est jamais choisi à l'inscription.
+  un mécanisme contrôlé côté serveur
+  et jamais à l'inscription publique.
 
+  phone est facultatif.
   Le téléphone n'est partagé qu'après
   acceptation d'une demande et avec
   le consentement de son propriétaire.
@@ -160,6 +168,8 @@ note bottom of ItemReport
   - seules les annonces APPROVED sont publiques ;
   - une demande exige une annonce APPROVED et OPEN ;
   - une annonce RESOLVED ne reçoit plus de demande.
+
+  locationDetails et imageUrl sont facultatifs.
 end note
 
 note right of Claim
@@ -170,6 +180,7 @@ note right of Claim
   Le claimant ne peut pas être l'auteur
   de l'annonce concernée.
 
+  proofDetails est facultatif et privé.
   ownerConfirmedAt correspond à la
   confirmation de l'auteur de l'annonce ;
   claimantConfirmedAt à celle du demandeur.
@@ -177,6 +188,7 @@ note right of Claim
 end note
 
 note bottom of ContentFlag
+  details est facultatif.
   Le reporter ne peut pas signaler
   sa propre annonce.
 
