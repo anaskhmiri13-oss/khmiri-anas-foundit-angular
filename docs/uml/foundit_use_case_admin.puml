@@ -90,9 +90,6 @@ end note
 note bottom of Moderate
   Une annonce approuvée peut être retirée
   ultérieurement si elle enfreint les règles.
-end note
-
-note bottom of ReviewFlags
   Les suggestions FoundIt AI sont des aides
   à la recherche pour les membres. Elles ne
   remplacent ni la modération ni la décision
