@@ -119,8 +119,8 @@ CREATE TABLE claims (
 );
 
 -- At most one ACCEPTED (active) claim for a report at any moment.
--- This is a PostgreSQL partial unique index and must be preserved in the migration
--- even though it is not expressible as a regular Prisma @@unique declaration.
+-- This partial unique index enforces one active ACCEPTED claim per report.
+-- It is also represented in the Prisma 7.4+ draft via the partialIndexes Preview feature.
 CREATE UNIQUE INDEX claims_one_active_accepted_per_report_uk
     ON claims (item_report_id)
     WHERE status = 'ACCEPTED';
