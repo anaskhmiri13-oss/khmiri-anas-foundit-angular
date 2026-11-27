@@ -1,0 +1,110 @@
+@startuml
+title FoundIt AI — Séquence de traitement d'une demande et restitution
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Auteur de l'annonce" as Owner
+actor "Demandeur" as Claimant
+boundary "Interface Angular" as UI
+control "API Express\nClaimController" as API
+control "ClaimService" as Service
+database "PostgreSQL" as DB
+
+== Traitement de la demande ==
+Owner -> UI : Consulter une demande reçue
+UI -> API : GET /api/claims/received
+API -> Service : getReceivedClaims(ownerId)
+Service -> DB : Charger les claims des annonces\nde cet auteur
+DB --> Service : Claims + détails autorisés
+Service --> API : Liste des demandes reçues
+API --> UI : 200 OK
+UI --> Owner : Afficher les demandes
+
+Owner -> UI : Accepter ou refuser une demande
+UI -> API : PATCH /api/claims/:id/status\n(action=ACCEPT ou REJECT)
+activate API
+API -> Service : updateClaimStatus(ownerId, claimId, action)
+activate Service
+Service -> DB : Charger Claim + ItemReport
+DB --> Service : Claim, annonce et auteur
+
+alt L'appelant n'est pas l'auteur de l'annonce
+  Service --> API : FORBIDDEN
+  API --> UI : 403 Forbidden
+  UI --> Owner : Afficher le refus
+else Action REJECT
+  Service -> DB : UPDATE claims SET status=REJECTED
+  DB --> Service : Demande refusée
+  Service --> API : Claim REJECTED
+  API --> UI : 200 OK
+  UI --> Owner : Afficher le statut refusé
+else Action ACCEPT
+  Service -> DB : BEGIN
+  Service -> DB : SELECT item_reports FOR UPDATE
+  DB --> Service : Ligne annonce verrouillée
+  Service -> DB : Vérifier qu'aucune Claim ACCEPTED\nactive n'existe pour cette annonce
+  alt Une autre demande est déjà acceptée
+    Service -> DB : ROLLBACK
+    Service --> API : ACTIVE_CLAIM_EXISTS
+    API --> UI : 409 Conflict
+    UI --> Owner : Informer qu'une autre demande est active
+  else Aucune demande acceptée active
+    Service -> DB : UPDATE claims SET status=ACCEPTED
+    Service -> DB : UPDATE item_reports\nSET resolution_status=IN_PROGRESS
+    Service -> DB : COMMIT
+    DB --> Service : Transaction validée
+    Service --> API : Claim ACCEPTED
+    API --> UI : 200 OK
+    UI --> Owner : Confirmer l'acceptation
+  end
+end
+deactivate Service
+deactivate API
+
+== Double confirmation de restitution ==
+Owner -> UI : Confirmer la restitution
+UI -> API : PATCH /api/claims/:id/status\n(action=CONFIRM_RETURN)
+API -> Service : confirmReturn(ownerId, claimId)
+Service -> DB : Enregistrer owner_confirmed_at
+DB --> Service : Date enregistrée
+Service -> DB : Vérifier les deux confirmations
+DB --> Service : Demandeur pas encore confirmé
+Service --> API : Confirmation partielle
+API --> UI : 200 OK — IN_PROGRESS
+UI --> Owner : Attendre la confirmation du demandeur
+
+Claimant -> UI : Confirmer la restitution
+UI -> API : PATCH /api/claims/:id/status\n(action=CONFIRM_RETURN)
+API -> Service : confirmReturn(claimantId, claimId)
+Service -> DB : Enregistrer claimant_confirmed_at
+Service -> DB : Lire les deux dates de confirmation
+DB --> Service : Les deux dates sont présentes
+Service -> DB : BEGIN
+Service -> DB : UPDATE claims SET status=COMPLETED
+Service -> DB : UPDATE item_reports\nSET resolution_status=RESOLVED
+Service -> DB : COMMIT
+DB --> Service : Transaction validée
+Service --> API : Restitution terminée
+API --> UI : 200 OK — COMPLETED / RESOLVED
+UI --> Owner : Afficher la restitution terminée
+UI --> Claimant : Afficher la restitution terminée
+
+note over Service,DB
+  La confirmation de chaque participant
+  est autorisée uniquement pour une
+  demande ACCEPTED dont il est participant.
+  La transaction de clôture s'exécute
+  lorsque les deux confirmations existent.
+end note
+
+note over Owner,Claimant
+  Une seule demande ACCEPTED active peut
+  exister sur une annonce.
+  Si cette demande est retirée avant la
+  restitution, l'annonce peut revenir à OPEN
+  si elle reste APPROVED et qu'aucune autre
+  demande acceptée n'est active.
+end note
+@enduml
