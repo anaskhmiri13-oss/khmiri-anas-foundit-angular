@@ -1,0 +1,191 @@
+// FoundIt AI — Prisma schema draft corresponding to foundit_postgresql_schema.sql
+// The custom SQL migration remains authoritative for CHECK constraints,
+// updated_at triggers, and the partial unique index on ACCEPTED claims.
+
+// Target: Prisma ORM 7.4+ (partialIndexes is a Preview feature in the v7 line).
+// The output path is provisional while this file lives in docs/database/.
+generator client {
+  provider        = "prisma-client"
+  output          = "./generated"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+  // Prisma ORM 7 reads the connection URL from prisma.config.ts.
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("account_status")
+}
+
+enum ItemType {
+  LOST
+  FOUND
+
+  @@map("item_type")
+}
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@map("moderation_status")
+}
+
+enum ResolutionStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+
+  @@map("resolution_status")
+}
+
+enum ClaimType {
+  OWNER_CLAIM
+  FINDER_SIGNAL
+
+  @@map("claim_type")
+}
+
+enum ClaimStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  CANCELLED
+  COMPLETED
+
+  @@map("claim_status")
+}
+
+enum FlagReason {
+  SPAM
+  INAPPROPRIATE
+  FRAUD
+  DUPLICATE
+  OTHER
+
+  @@map("flag_reason")
+}
+
+enum FlagStatus {
+  PENDING
+  UNDER_REVIEW
+  ACTION_TAKEN
+  DISMISSED
+
+  @@map("flag_status")
+}
+
+model User {
+  id                       String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  fullName                 String        @map("full_name") @db.VarChar(120)
+  email                    String        @unique(map: "users_email_uk") @db.VarChar(255)
+  passwordHash             String        @map("password_hash") @db.VarChar(255)
+  phone                    String?       @db.VarChar(30)
+  sharePhoneAfterAcceptance Boolean      @default(false) @map("share_phone_after_acceptance")
+  role                     UserRole      @default(MEMBER)
+  accountStatus            AccountStatus @default(ACTIVE) @map("account_status")
+  createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  itemReports ItemReport[]  @relation("ReportAuthor")
+  claims      Claim[]       @relation("Claimant")
+  flags       ContentFlag[] @relation("FlagReporter")
+
+  @@map("users")
+}
+
+model Category {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique(map: "categories_name_uk") @db.VarChar(80)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  itemReports ItemReport[] @relation("ReportCategory")
+
+  @@map("categories")
+}
+
+model ItemReport {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title            String           @db.VarChar(160)
+  description      String           @db.Text
+  type             ItemType
+  country          String           @db.VarChar(100)
+  city             String           @db.VarChar(100)
+  locationDetails  String?          @map("location_details") @db.Text
+  itemDate         DateTime         @map("item_date") @db.Date
+  imageUrl         String?          @map("image_url") @db.Text
+  moderationStatus ModerationStatus @default(PENDING) @map("moderation_status")
+  resolutionStatus ResolutionStatus @default(OPEN) @map("resolution_status")
+  userId           String           @map("user_id") @db.Uuid
+  categoryId       String           @map("category_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  user     User     @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category Category @relation("ReportCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  claims   Claim[]
+  flags    ContentFlag[]
+
+  @@index([type, country, city, categoryId, itemDate(sort: Desc)], map: "item_reports_candidate_search_idx")
+  @@index([moderationStatus, resolutionStatus, createdAt(sort: Desc)], map: "item_reports_public_status_idx")
+  @@index([userId, createdAt(sort: Desc)], map: "item_reports_author_created_idx")
+  @@index([categoryId], map: "item_reports_category_idx")
+  @@map("item_reports")
+}
+
+model Claim {
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type              ClaimType
+  message           String     @db.Text
+  proofDetails      String?    @map("proof_details") @db.Text
+  status            ClaimStatus @default(PENDING)
+  itemReportId      String     @map("item_report_id") @db.Uuid
+  claimantId        String     @map("claimant_id") @db.Uuid
+  ownerConfirmedAt  DateTime?  @map("owner_confirmed_at") @db.Timestamptz(6)
+  claimantConfirmedAt DateTime? @map("claimant_confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  claimant   User       @relation("Claimant", fields: [claimantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([itemReportId, status, createdAt(sort: Desc)], map: "claims_report_status_created_idx")
+  @@index([claimantId, createdAt(sort: Desc)], map: "claims_claimant_created_idx")
+  @@unique([itemReportId], where: { status: ACCEPTED }, map: "claims_one_active_accepted_per_report_uk")
+  @@map("claims")
+}
+
+model ContentFlag {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId  String    @map("reporter_id") @db.Uuid
+  itemReportId String   @map("item_report_id") @db.Uuid
+  reason      FlagReason
+  details     String?   @db.Text
+  status      FlagStatus @default(PENDING)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reporter   User       @relation("FlagReporter", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, createdAt(sort: Desc)], map: "content_flags_status_created_idx")
+  @@index([itemReportId, createdAt(sort: Desc)], map: "content_flags_report_created_idx")
+  @@map("content_flags")
+}
