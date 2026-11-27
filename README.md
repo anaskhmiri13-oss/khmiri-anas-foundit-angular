@@ -39,14 +39,15 @@ foundit/
 
 ## État du projet
 
-Le dépôt est en phase d'initialisation. Le cahier des charges et le premier diagramme de cas d'utilisation sont en cours de préparation. Les applications Angular et Express, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
+Le dépôt est en phase de conception. Le cahier des charges et le premier diagramme de cas d'utilisation sont en cours de validation. Les applications Angular et Express, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
 
-**Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera ajouté lorsque les services frontend et backend auront été initialisés et configurés.
+**Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera finalisé lorsque les services frontend et backend auront été initialisés et configurés.
 
 ## Documentation
 
+- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — proposition de finalisation en attente de validation globale.
 - [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml)
-- `docs/cahier-des-charges/` : cahier des charges et spécifications.
+- `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
 
 ## Configuration locale
@@ -63,6 +64,7 @@ Branches prévues :
 
 - `main` : version stable.
 - `feature/...` : développement d'une fonctionnalité.
+- `docs/...` : documentation et conception.
 - `fix/...` : correction d'un problème.
 
 Les changements seront intégrés par Pull Request et suivis avec GitHub Issues et GitHub Projects.
