@@ -55,17 +55,18 @@ activate DB
 DB --> Auth : User ou aucun résultat
 deactivate DB
 
+Auth -> Hash : verify(password, passwordHash)
+Hash --> Auth : Résultat de vérification
+
 alt Compte absent ou mot de passe incorrect
   Auth --> API : Identifiants invalides
   API --> UI : 401 Unauthorized
   UI --> User : Afficher un message générique
-else Compte suspendu
+else Mot de passe valide mais compte suspendu
   Auth --> API : ACCOUNT_SUSPENDED
   API --> UI : 403 Forbidden
   UI --> User : Informer que le compte est suspendu
-else Compte actif et mot de passe valide
-  Auth -> Hash : verify(password, passwordHash)
-  Hash --> Auth : true
+else Mot de passe valide et compte actif
   Auth -> JWT : Signer un JWT
   JWT --> Auth : accessToken
   Auth --> API : User public + token
