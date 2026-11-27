@@ -1,6 +1,6 @@
 # FoundIt AI — Plateforme intelligente de gestion des objets perdus et trouvés
 
-FoundIt AI est une application web Full Stack destinée à centraliser les déclarations d'objets perdus et trouvés, faciliter leur recherche et organiser les demandes de récupération. Une évolution proposée ajoute un moteur de matching sémantique bilingue (français/anglais) basé sur un encodeur de phrases adapté avec PyTorch.
+FoundIt AI est une application web Full Stack destinée à centraliser les déclarations d'objets perdus et trouvés, faciliter leur recherche et organiser les demandes de récupération. Son périmètre validé inclut un moteur de matching sémantique bilingue (français/anglais) basé sur un encodeur de phrases pré-entraîné puis adapté avec PyTorch.
 
 ## Objectifs
 
@@ -18,7 +18,7 @@ FoundIt AI est une application web Full Stack destinée à centraliser les décl
 | Backend | Node.js, Express, TypeScript |
 | Base de données | PostgreSQL |
 | ORM | Prisma |
-| Service IA | Python, FastAPI, PyTorch, Sentence Transformers (périmètre proposé v1.2) |
+| Service IA | Python, FastAPI, PyTorch, Sentence Transformers (périmètre validé v1.2) |
 | Documentation API | OpenAPI / Swagger UI |
 | Conteneurisation | Docker, Docker Compose, Nginx |
 | Gestion de versions | Git et GitHub |
@@ -32,7 +32,7 @@ foundit/
 ├── .gitignore
 ├── frontend/
 ├── backend/
-├── ai-service/             # Service Python/FastAPI proposé pour FoundIt AI
+├── ai-service/             # Service Python/FastAPI prévu pour FoundIt AI
 ├── docs/
 │   ├── cahier-des-charges/
 │   └── uml/
