@@ -1,0 +1,58 @@
+@startuml
+title FoundIt AI — Séquence de recherche et consultation publique
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Visiteur ou membre" as User
+boundary "Interface Angular" as UI
+control "API Express\nReportController" as API
+control "ReportQueryService" as Service
+database "PostgreSQL" as DB
+
+User -> UI : Saisir mots-clés et filtres
+UI -> API : GET /api/reports\n(query, type, category, country, city, date, page)
+activate API
+API -> Service : searchPublicReports(filters, pagination)
+activate Service
+Service -> DB : SELECT item_reports + category\nWHERE moderation_status=APPROVED\nAND resolution_status != RESOLVED\nAND deleted_at IS NULL
+activate DB
+DB -> DB : Appliquer filtres, tri et pagination
+DB --> Service : Résultats + total
+deactivate DB
+
+alt Au moins une annonce trouvée
+  Service --> API : Page de résultats publics
+  API --> UI : 200 OK + items + pagination
+  UI --> User : Afficher les cartes d'annonces
+  opt L'utilisateur ouvre une annonce
+    User -> UI : Sélectionner une annonce
+    UI -> API : GET /api/reports/:id
+    API -> Service : getPublicReport(id)
+    Service -> DB : SELECT annonce approuvée\nnon résolue et non supprimée
+    DB --> Service : Détail public
+    Service --> API : Détail
+    API --> UI : 200 OK
+    UI --> User : Afficher les informations publiques
+  end
+else Aucun résultat
+  Service --> API : Liste vide
+  API --> UI : 200 OK + items=[]
+  UI --> User : Afficher l'état « Aucun résultat »
+end
+deactivate Service
+deactivate API
+
+note over Service,DB
+  Les annonces PENDING, REJECTED,
+  RESOLVED ou supprimées ne sont pas
+  retournées dans la recherche publique.
+end note
+
+note over UI,API
+  Les critères et la pagination sont traités
+  côté API ; le navigateur ne charge pas
+  toutes les annonces en une fois.
+end note
+@enduml

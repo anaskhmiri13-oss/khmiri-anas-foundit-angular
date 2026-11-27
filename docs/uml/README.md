@@ -43,6 +43,20 @@ Les classes `MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` son
 
 Le modèle PostgreSQL et son mapping Prisma sont documentés dans [`../database/foundit_relational_model.md`](../database/foundit_relational_model.md). Le diagramme de classes définit les entités et les services ; le modèle relationnel fixe les types SQL, clés étrangères, contraintes et index.
 
+## Diagrammes de séquence
+
+| Fichier | Scénario |
+|---|---|
+| [foundit_sequence_authentication.puml](foundit_sequence_authentication.puml) | Inscription et connexion, unicité de l'e-mail, hachage du mot de passe, compte suspendu et JWT. |
+| [foundit_sequence_publish_report.puml](foundit_sequence_publish_report.puml) | Publication d'une annonce LOST ou FOUND et création au statut PENDING. |
+| [foundit_sequence_public_search.puml](foundit_sequence_public_search.puml) | Recherche, filtres, pagination et consultation publique d'une annonce. |
+| [foundit_sequence_create_claim.puml](foundit_sequence_create_claim.puml) | Création d'une demande, contrôles d'éligibilité et protection des preuves privées. |
+| [foundit_sequence_claim_resolution.puml](foundit_sequence_claim_resolution.puml) | Acceptation/refus, verrou transactionnel, double confirmation et restitution. |
+| [foundit_sequence_admin_moderation.puml](foundit_sequence_admin_moderation.puml) | File de modération, approbation, rejet et retrait logique. |
+| [foundit_sequence_ai_matching.puml](foundit_sequence_ai_matching.puml) | Sélection des candidates, appel FastAPI, encodeur multilingue, Top 5 et indisponibilité IA. |
+
+Voir les [notes de conception des séquences](foundit_sequence_diagrams_notes.md) pour les règles, les endpoints indicatifs et les hypothèses restant à préciser.
+
 ## Prévisualisation et export
 
 Dans VS Code :

@@ -1,0 +1,82 @@
+@startuml
+title FoundIt AI — Séquence de modération d'une annonce
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Administrateur" as Admin
+boundary "Interface Angular Admin" as UI
+control "API Express\nAdminController" as API
+control "ModerationService" as Service
+database "PostgreSQL" as DB
+
+Admin -> UI : Ouvrir la file de modération
+UI -> API : GET /api/admin/...\n(route indicative à préciser dans Swagger)
+activate API
+API -> Service : getPendingReports(adminId)
+activate Service
+Service -> Service : Vérifier JWT et rôle ADMIN
+alt Rôle insuffisant ou session invalide
+  Service --> API : FORBIDDEN / UNAUTHENTICATED
+  API --> UI : 401 / 403
+  UI --> Admin : Refuser l'accès
+else Administrateur autorisé
+  Service -> DB : SELECT item_reports\nWHERE moderation_status=PENDING\nAND deleted_at IS NULL
+  activate DB
+  DB --> Service : Liste des annonces à examiner
+  deactivate DB
+  Service --> API : File de modération
+  API --> UI : 200 OK
+  UI --> Admin : Afficher les annonces en attente
+end
+
+Admin -> UI : Examiner une annonce et choisir\nAPPROVE, REJECT ou REMOVE
+UI -> API : PATCH /api/admin/...\n(route indicative à préciser dans Swagger)
+API -> Service : moderateReport(adminId, reportId, action)
+Service -> DB : Charger l'annonce
+activate DB
+DB --> Service : ItemReport
+
+alt Annonce absente ou déjà supprimée
+  Service --> API : REPORT_NOT_FOUND
+  API --> UI : 404 Not Found
+  UI --> Admin : Afficher l'erreur
+else Action APPROVE
+  Service -> DB : UPDATE moderation_status=APPROVED
+  DB --> Service : Mise à jour
+  Service --> API : Annonce approuvée
+  API --> UI : 200 OK
+  UI --> Admin : Confirmer l'approbation
+else Action REJECT
+  Service -> DB : UPDATE moderation_status=REJECTED
+  DB --> Service : Mise à jour
+  Service --> API : Annonce rejetée
+  API --> UI : 200 OK
+  UI --> Admin : Confirmer le rejet
+else Action REMOVE
+  Service -> DB : UPDATE deleted_at=CURRENT_TIMESTAMP
+  DB --> Service : Suppression logique
+  Service --> API : Annonce retirée
+  API --> UI : 200 OK
+  UI --> Admin : Confirmer le retrait
+end
+deactivate DB
+deactivate Service
+deactivate API
+
+note over Service,DB
+  Une annonce nouvelle est PENDING.
+  Seules les annonces APPROVED sont visibles
+  publiquement si elles ne sont pas résolues
+  ni supprimées.
+  Le retrait administratif est ici modélisé
+  comme une suppression logique.
+end note
+
+note over Admin,UI
+  Les suggestions FoundIt AI ne remplacent
+  jamais la modération : l'IA ne décide ni
+  d'approuver ni de rejeter une annonce.
+end note
+@enduml

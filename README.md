@@ -56,6 +56,7 @@ Le dépôt est en phase de conception. Le cahier des charges FoundIt AI v1.2 est
 - [Cas d'utilisation détaillés de l'administrateur](docs/uml/foundit_use_case_admin.puml)
 - [Diagramme de classes FoundIt AI](docs/uml/foundit_class_diagram.puml)
 - [Notes de conception du diagramme de classes](docs/uml/foundit_class_diagram_notes.md)
+- [Index des diagrammes de séquence](docs/uml/foundit_sequence_diagrams_notes.md)
 - [Modèle relationnel PostgreSQL](docs/database/foundit_relational_model.md)
 - [Diagramme relationnel](docs/database/foundit_relational_model.puml)
 - [DDL PostgreSQL](docs/database/foundit_postgresql_schema.sql)

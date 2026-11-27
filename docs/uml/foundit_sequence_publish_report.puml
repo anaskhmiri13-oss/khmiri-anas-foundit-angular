@@ -1,0 +1,63 @@
+@startuml
+title FoundIt AI — Séquence de publication d'une annonce LOST / FOUND
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Membre" as Member
+boundary "Interface Angular" as UI
+control "API Express\nReportController" as API
+control "Auth / ReportService" as Service
+database "PostgreSQL" as DB
+
+Member -> UI : Ouvrir le formulaire de publication
+UI -> UI : Saisir titre, description, type,\ncatégorie, pays, ville et date
+Member -> UI : Soumettre l'annonce
+UI -> UI : Valider les champs côté client
+UI -> API : POST /api/reports\nAuthorization: Bearer JWT
+activate API
+API -> Service : createReport(userId, dto)
+activate Service
+Service -> Service : Vérifier JWT, rôle MEMBER et compte actif
+
+alt Session absente ou invalide
+  Service --> API : UNAUTHENTICATED
+  API --> UI : 401 Unauthorized
+  UI --> Member : Demander de se reconnecter
+else Compte suspendu
+  Service --> API : ACCOUNT_SUSPENDED
+  API --> UI : 403 Forbidden
+  UI --> Member : Refuser la publication
+else Données invalides ou catégorie inactive/inconnue
+  Service --> API : ValidationError
+  API --> UI : 422 Unprocessable Entity
+  UI --> Member : Afficher les erreurs du formulaire
+else Données valides
+  Service -> DB : Vérifier category.is_active
+  activate DB
+  DB --> Service : Catégorie active
+  Service -> DB : INSERT item_reports\n(moderation_status=PENDING,\nresolution_status=OPEN)
+  DB --> Service : Annonce créée
+  deactivate DB
+  Service --> API : Report créé
+  API --> UI : 201 Created + annonce
+  UI --> Member : Afficher l'annonce en attente\nde modération
+end
+deactivate Service
+deactivate API
+
+note over Service,DB
+  L'auteur est pris depuis le JWT vérifié,
+  jamais depuis un userId libre fourni par
+  le navigateur.
+  La nouvelle annonce n'est pas publique :
+  elle commence en PENDING.
+end note
+
+note over Member,UI
+  Le type est LOST ou FOUND.
+  Une image facultative peut être jointe,
+  mais FoundIt AI ne l'analyse pas.
+end note
+@enduml
