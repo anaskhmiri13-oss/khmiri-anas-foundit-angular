@@ -1,7 +1,7 @@
 # Cahier des charges — FoundIt AI
 
 **Version :** 1.2  
-**État :** proposition d'évolution du périmètre v1.1 — à valider  
+**État :** validé par le responsable du projet le 27/11/2026  
 **Périmètre :** plateforme publique générale avec matching sémantique des annonces  
 **Langue de l'interface :** à confirmer lors de la conception UI/UX  
 **Langues des descriptions prises en charge par le module IA :** français et anglais  
@@ -16,7 +16,7 @@
 |---|---|
 | 1.0 | Première définition du périmètre, des acteurs, des modules et du modèle de données préliminaire. |
 | 1.1 | Précision des règles de gestion, des statuts, des droits d'accès, de la confidentialité, du périmètre V1 et des critères techniques d'acceptation. |
-| 1.2 | Proposition d'ajout de FoundIt AI : matching sémantique bilingue français/anglais, fine-tuning d'un encodeur pré-entraîné avec PyTorch, service Python dédié et critères d'évaluation. |
+| 1.2 | Ajout de FoundIt AI : matching sémantique bilingue français/anglais, fine-tuning d'un encodeur pré-entraîné avec PyTorch, service Python dédié et critères d'évaluation. |
 
 Ce document constitue la référence fonctionnelle et technique de départ. Les choix explicitement indiqués comme « à préciser en conception » seront détaillés dans les diagrammes UML, le modèle de données et la conception technique, sans modifier silencieusement le périmètre validé.
 
@@ -774,4 +774,4 @@ Le cahier des charges définit les acteurs, les fonctionnalités, les règles m�
 
 Il sert de référence aux diagrammes UML, au modèle relationnel PostgreSQL, à l'API REST, à l'application Angular, aux tests et au déploiement Docker.
 
-**Statut du document :** version 1.2 proposée pour revue ; la version 1.1 reste conservée comme référence approuvée antérieurement.
+**Statut du document :** version 1.2 validée le 27/11/2026 ; la version 1.1 est conservée comme historique.

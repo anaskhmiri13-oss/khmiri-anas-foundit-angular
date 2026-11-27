@@ -1,0 +1,105 @@
+@startuml
+title FoundIt AI — Cas d'utilisation détaillés de l'administrateur
+left to right direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam ArrowColor #475569
+skinparam actor {
+  BorderColor #1E293B
+  FontColor #0F172A
+}
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+actor "Administrateur\n(ADMIN)" as Admin
+
+rectangle "Administration FoundIt AI" {
+  package "Utilisateurs" {
+    usecase "Gérer les utilisateurs" as ManageUsers
+    usecase "Consulter les comptes" as ViewUsers
+    usecase "Suspendre un compte" as Suspend
+    usecase "Réactiver un compte" as Reactivate
+  }
+
+  package "Modération des annonces" {
+    usecase "Modérer les annonces" as Moderate
+    usecase "Consulter les annonces\nen attente" as PendingReports
+    usecase "Approuver une annonce" as Approve
+    usecase "Rejeter une annonce" as Reject
+    usecase "Retirer une annonce publiée" as Remove
+  }
+
+  package "Catégories" {
+    usecase "Gérer les catégories" as ManageCategories
+    usecase "Consulter les catégories" as ViewCategories
+    usecase "Ajouter une catégorie" as AddCategory
+    usecase "Modifier une catégorie" as EditCategory
+    usecase "Désactiver une catégorie" as DisableCategory
+    usecase "Supprimer une catégorie" as DeleteCategory
+  }
+
+  package "Signalements et statistiques" {
+    usecase "Examiner les signalements" as ReviewFlags
+    usecase "Classer sans suite" as Dismiss
+    usecase "Prendre une mesure\nde modération" as FlagAction
+    usecase "Consulter les statistiques\nglobales" as Statistics
+  }
+}
+
+Admin -- ManageUsers
+Admin -- Moderate
+Admin -- ManageCategories
+Admin -- ReviewFlags
+Admin -- Statistics
+
+ViewUsers ..> ManageUsers : <<extend>>
+Suspend ..> ManageUsers : <<extend>>
+Reactivate ..> ManageUsers : <<extend>>
+
+PendingReports ..> Moderate : <<extend>>
+Approve ..> Moderate : <<extend>>
+Reject ..> Moderate : <<extend>>
+Remove ..> Moderate : <<extend>>
+
+ViewCategories ..> ManageCategories : <<extend>>
+AddCategory ..> ManageCategories : <<extend>>
+EditCategory ..> ManageCategories : <<extend>>
+DisableCategory ..> ManageCategories : <<extend>>
+DeleteCategory ..> ManageCategories : <<extend>>
+
+Dismiss ..> ReviewFlags : <<extend>>
+FlagAction ..> ReviewFlags : <<extend>>
+
+note right of Suspend
+  La suspension et la réactivation
+  sont des actions réservées à ADMIN.
+end note
+
+note right of ManageCategories
+  Une catégorie déjà utilisée ne doit pas
+  être supprimée physiquement si cela
+  compromet l'historique des annonces.
+end note
+
+note bottom of Moderate
+  Une annonce approuvée peut être retirée
+  ultérieurement si elle enfreint les règles.
+  Les suggestions FoundIt AI sont des aides
+  à la recherche pour les membres. Elles ne
+  remplacent ni la modération ni la décision
+  administrative.
+end note
+
+note bottom of ReviewFlags
+  Le signalement ne modifie pas
+  automatiquement la visibilité de l'annonce.
+  La décision revient à l'administrateur.
+end note
+
+@enduml
