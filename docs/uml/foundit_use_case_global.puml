@@ -1,0 +1,153 @@
+@startuml
+ title FoundIt - Diagramme global de cas d'utilisation
+ left to right direction
+
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam defaultFontName Arial
+ skinparam usecase {
+   BackgroundColor #F8FAFC
+   BorderColor #334155
+   ArrowColor #475569
+ }
+ skinparam actor {
+   BorderColor #1E293B
+   FontColor #0F172A
+ }
+ skinparam rectangle {
+   BorderColor #64748B
+   FontColor #0F172A
+   BackgroundColor #FFFFFF
+ }
+
+ actor "Visiteur" as Visitor
+ actor "Utilisateur\nauthentifié" as Member
+ actor "Administrateur" as Admin
+
+ ' Généralisation des acteurs : un membre possède les droits du visiteur,
+ ' et l'administrateur possède les droits d'un membre.
+ Member --|> Visitor
+ Admin --|> Member
+
+ rectangle "Système FoundIt" {
+   package "Accès public" {
+     usecase "Consulter la page\nd'accueil" as UC_Home
+     usecase "Consulter les annonces\npubliées" as UC_Browse
+     usecase "Rechercher des\nannonces" as UC_Search
+     usecase "Filtrer les annonces" as UC_Filter
+     usecase "Consulter les détails\nd'une annonce" as UC_Details
+   }
+
+   package "Authentification et profil" {
+     usecase "Créer un compte" as UC_Register
+     usecase "Se connecter" as UC_Login
+     usecase "Se déconnecter" as UC_Logout
+     usecase "Consulter son profil" as UC_ViewProfile
+     usecase "Modifier son profil" as UC_EditProfile
+   }
+
+   package "Gestion des annonces" {
+     usecase "Publier un objet perdu" as UC_CreateLost
+     usecase "Publier un objet trouvé" as UC_CreateFound
+     usecase "Consulter ses annonces" as UC_ViewOwn
+     usecase "Modifier ses annonces" as UC_EditOwn
+     usecase "Supprimer ses annonces" as UC_DeleteOwn
+     usecase "Signaler une annonce\ninappropriée" as UC_Flag
+   }
+
+   package "Demandes de mise en relation" {
+     usecase "Réclamer un objet trouvé" as UC_ClaimFound
+     usecase "Signaler avoir trouvé\nun objet perdu" as UC_SignalLost
+     usecase "Consulter ses demandes\nenvoyées" as UC_ViewSent
+     usecase "Consulter les demandes\nreçues" as UC_ViewReceived
+     usecase "Accepter une demande" as UC_Accept
+     usecase "Refuser une demande" as UC_Reject
+     usecase "Annuler une demande\nen attente" as UC_Cancel
+     usecase "Confirmer la restitution\nd'un objet" as UC_Resolve
+   }
+
+   package "Administration" {
+     usecase "Gérer les utilisateurs" as UC_Users
+     usecase "Modérer les annonces" as UC_Moderate
+     usecase "Ajouter une catégorie" as UC_AddCategory
+     usecase "Consulter les catégories" as UC_ViewCategories
+     usecase "Modifier une catégorie" as UC_EditCategory
+     usecase "Supprimer une catégorie" as UC_DeleteCategory
+     usecase "Consulter les demandes" as UC_AllClaims
+     usecase "Examiner les signalements" as UC_ReviewFlags
+     usecase "Consulter les statistiques\nglobales" as UC_Stats
+   }
+ }
+
+ ' Visiteur : fonctionnalités accessibles sans compte.
+ Visitor -- UC_Home
+ Visitor -- UC_Browse
+ Visitor -- UC_Search
+ Visitor -- UC_Details
+ Visitor -- UC_Register
+ Visitor -- UC_Login
+
+ ' Membre : fonctionnalités nécessitant une authentification.
+ Member -- UC_Logout
+ Member -- UC_ViewProfile
+ Member -- UC_EditProfile
+ Member -- UC_CreateLost
+ Member -- UC_CreateFound
+ Member -- UC_ViewOwn
+ Member -- UC_EditOwn
+ Member -- UC_DeleteOwn
+ Member -- UC_Flag
+ Member -- UC_ClaimFound
+ Member -- UC_SignalLost
+ Member -- UC_ViewSent
+ Member -- UC_ViewReceived
+ Member -- UC_Accept
+ Member -- UC_Reject
+ Member -- UC_Cancel
+ Member -- UC_Resolve
+
+ ' Administrateur : fonctionnalités réservées au rôle ADMIN.
+ Admin -- UC_Users
+ Admin -- UC_Moderate
+ Admin -- UC_AddCategory
+ Admin -- UC_ViewCategories
+ Admin -- UC_EditCategory
+ Admin -- UC_DeleteCategory
+ Admin -- UC_AllClaims
+ Admin -- UC_ReviewFlags
+ Admin -- UC_Stats
+
+ ' Le filtrage est un comportement optionnel pendant une recherche.
+ UC_Filter ..> UC_Search : <<extend>>
+
+ note right of UC_ClaimFound
+   Possible uniquement pour une annonce
+   dont le type est FOUND.
+ end note
+
+ note right of UC_SignalLost
+   Possible uniquement pour une annonce
+   dont le type est LOST.
+ end note
+
+ note bottom of UC_ViewReceived
+   Seul l'auteur de l'annonce concernée
+   peut accepter ou refuser une demande.
+ end note
+
+ note bottom of UC_Resolve
+   La restitution ne peut être confirmée
+   qu'après acceptation d'une demande.
+ end note
+
+ note bottom of UC_Moderate
+   L'administrateur peut approuver,
+   rejeter ou retirer une annonce.
+ end note
+
+ note bottom of UC_Users
+   Le rôle ADMIN ne peut pas être choisi
+   lors de l'inscription publique.
+ end note
+
+@enduml
