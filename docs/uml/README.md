@@ -37,7 +37,11 @@ Les diagrammes sont maintenus sous forme de fichiers PlantUML (`.puml`) afin de 
 | [foundit_class_diagram.puml](foundit_class_diagram.puml) | Cinq entités métier et neuf énumérations, complétées par les services de matching, le client interne et les DTO temporaires. |
 | [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Dictionnaire des classes, flux IA, cardinalités, règles métier et décisions réservées au modèle relationnel. |
 
-Les classes `MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` sont des DTO non persistés. Aucun nouveau tableau PostgreSQL n'est créé pour les scores ou suggestions dans la V1.2.
+Les classes `MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` sont des DTO non persistés. Aucune nouvelle table PostgreSQL n'est créée pour les scores ou suggestions dans la V1.2.
+
+## Modèle relationnel
+
+Le modèle PostgreSQL et son mapping Prisma sont documentés dans [`../database/foundit_relational_model.md`](../database/foundit_relational_model.md). Le diagramme de classes définit les entités et les services ; le modèle relationnel fixe les types SQL, clés étrangères, contraintes et index.
 
 ## Prévisualisation et export
 
