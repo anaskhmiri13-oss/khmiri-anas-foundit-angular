@@ -35,7 +35,8 @@ foundit/
 ├── ai-service/             # Service Python/FastAPI prévu pour FoundIt AI
 ├── docs/
 │   ├── cahier-des-charges/
-│   └── uml/
+│   ├── uml/
+│   └── database/
 ├── rapport/
 └── presentation/
 ```
@@ -55,8 +56,13 @@ Le dépôt est en phase de conception. Le cahier des charges FoundIt AI v1.2 est
 - [Cas d'utilisation détaillés de l'administrateur](docs/uml/foundit_use_case_admin.puml)
 - [Diagramme de classes FoundIt AI](docs/uml/foundit_class_diagram.puml)
 - [Notes de conception du diagramme de classes](docs/uml/foundit_class_diagram_notes.md)
+- [Modèle relationnel PostgreSQL](docs/database/foundit_relational_model.md)
+- [Diagramme relationnel](docs/database/foundit_relational_model.puml)
+- [DDL PostgreSQL](docs/database/foundit_postgresql_schema.sql)
+- [Mapping Prisma proposé](docs/database/foundit_prisma_schema.prisma)
 - `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
+- `docs/database/` : conception PostgreSQL et mapping Prisma.
 
 ## Configuration locale
 
