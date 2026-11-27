@@ -1,0 +1,196 @@
+@startuml
+title FoundIt — Diagramme de classes métier
+left to right direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #475569
+skinparam ClassBorderColor #334155
+skinparam ClassBackgroundColor #F8FAFC
+skinparam ClassFontColor #0F172A
+skinparam PackageBorderColor #94A3B8
+skinparam PackageFontColor #334155
+skinparam NoteBackgroundColor #FFFBEB
+skinparam NoteBorderColor #B45309
+
+package "Identité et accès" {
+  class User <<entity>> {
+    - id : Identifier
+    - fullName : String
+    - email : String {unique}
+    - passwordHash : String
+    - phone : String [0..1]
+    - sharePhoneAfterAcceptance : Boolean = false
+    - role : UserRole = MEMBER
+    - accountStatus : AccountStatus = ACTIVE
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+}
+
+package "Annonces et interactions" {
+  class Category <<entity>> {
+    - id : Identifier
+    - name : String {unique}
+    - description : String [0..1]
+    - isActive : Boolean = true
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+
+  class ItemReport <<entity>> {
+    - id : Identifier
+    - title : String
+    - description : Text
+    - type : ItemType
+    - country : String
+    - city : String
+    - locationDetails : String [0..1]
+    - itemDate : Date
+    - imageUrl : String [0..1]
+    - moderationStatus : ModerationStatus = PENDING
+    - resolutionStatus : ResolutionStatus = OPEN
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+
+  class Claim <<entity>> {
+    - id : Identifier
+    - type : ClaimType
+    - message : Text
+    - proofDetails : Text [0..1] <<private>>
+    - status : ClaimStatus = PENDING
+    - ownerConfirmedAt : DateTime [0..1]
+    - claimantConfirmedAt : DateTime [0..1]
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+
+  class ContentFlag <<entity>> {
+    - id : Identifier
+    - reason : FlagReason
+    - details : Text [0..1]
+    - status : FlagStatus = PENDING
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+}
+
+package "Énumérations métier" {
+  enum UserRole {
+    MEMBER
+    ADMIN
+  }
+
+  enum AccountStatus {
+    ACTIVE
+    SUSPENDED
+  }
+
+  enum ItemType {
+    LOST
+    FOUND
+  }
+
+  enum ModerationStatus {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+
+  enum ResolutionStatus {
+    OPEN
+    IN_PROGRESS
+    RESOLVED
+  }
+
+  enum ClaimType {
+    OWNER_CLAIM
+    FINDER_SIGNAL
+  }
+
+  enum ClaimStatus {
+    PENDING
+    ACCEPTED
+    REJECTED
+    CANCELLED
+    COMPLETED
+  }
+
+  enum FlagReason {
+    SPAM
+    INAPPROPRIATE
+    FRAUD
+    DUPLICATE
+    OTHER
+  }
+
+  enum FlagStatus {
+    PENDING
+    UNDER_REVIEW
+    ACTION_TAKEN
+    DISMISSED
+  }
+}
+
+' Associations métier et cardinalités.
+User "1" -- "0..*" ItemReport : publie
+Category "1" -- "0..*" ItemReport : classe
+User "1" -- "0..*" Claim : soumet
+ItemReport "1" -- "0..*" Claim : reçoit
+User "1" -- "0..*" ContentFlag : crée
+ItemReport "1" -- "0..*" ContentFlag : est signalée par
+
+note right of User
+  Le rôle ADMIN est attribué par
+  un mécanisme contrôlé côté serveur.
+  Il n'est jamais choisi à l'inscription.
+
+  Le téléphone n'est partagé qu'après
+  acceptation d'une demande et avec
+  le consentement de son propriétaire.
+end note
+
+note bottom of ItemReport
+  Règles principales :
+  - toute nouvelle annonce est PENDING ;
+  - seules les annonces APPROVED sont publiques ;
+  - une demande exige une annonce APPROVED et OPEN ;
+  - une annonce RESOLVED ne reçoit plus de demande.
+end note
+
+note right of Claim
+  Cohérence du type :
+  - OWNER_CLAIM -> annonce FOUND ;
+  - FINDER_SIGNAL -> annonce LOST.
+
+  Le claimant ne peut pas être l'auteur
+  de l'annonce concernée.
+
+  ownerConfirmedAt correspond à la
+  confirmation de l'auteur de l'annonce ;
+  claimantConfirmedAt à celle du demandeur.
+  COMPLETED exige les deux confirmations.
+end note
+
+note bottom of ContentFlag
+  Le reporter ne peut pas signaler
+  sa propre annonce.
+
+  Un signalement ne masque pas
+  automatiquement l'annonce : la décision
+  de modération appartient à l'ADMIN.
+end note
+
+note bottom of Claim
+  Contrainte métier :
+  une seule demande ACCEPTED active
+  au maximum par annonce.
+  L'acceptation met l'annonce IN_PROGRESS ;
+  la double confirmation la met RESOLVED.
+end note
+
+@enduml
