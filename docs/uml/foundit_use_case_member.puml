@@ -1,0 +1,102 @@
+@startuml
+title FoundIt — Cas d'utilisation détaillés du membre
+left to right direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam linetype ortho
+skinparam defaultFontName Arial
+skinparam ArrowColor #475569
+skinparam actor {
+  BorderColor #1E293B
+  FontColor #0F172A
+}
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #334155
+  FontColor #0F172A
+}
+
+actor "Membre\n(MEMBER)" as Member
+
+rectangle "Espace membre FoundIt" {
+  package "Compte" {
+    usecase "Se déconnecter" as Logout
+    usecase "Consulter son profil" as ViewProfile
+    usecase "Modifier son profil" as EditProfile
+    usecase "Consulter son tableau\nde bord" as Dashboard
+  }
+
+  package "Annonces" {
+    usecase "Publier une annonce" as Publish
+    usecase "Publier un objet perdu\n(LOST)" as Lost
+    usecase "Publier un objet trouvé\n(FOUND)" as Found
+    usecase "Consulter ses annonces" as ViewOwn
+    usecase "Modifier une annonce" as EditOwn
+    usecase "Supprimer une annonce" as DeleteOwn
+    usecase "Signaler une annonce\ninappropriée" as Flag
+  }
+
+  package "Demandes de mise en relation" {
+    usecase "Envoyer une demande" as SendClaim
+    usecase "Réclamer un objet trouvé\n(OWNER_CLAIM)" as OwnerClaim
+    usecase "Signaler une correspondance\navec un objet perdu (FINDER_SIGNAL)" as FinderSignal
+    usecase "Consulter les demandes\nenvoyées" as Sent
+    usecase "Consulter les demandes\nreçues" as Received
+    usecase "Accepter une demande" as Accept
+    usecase "Refuser une demande" as Reject
+    usecase "Annuler une demande" as Cancel
+    usecase "Confirmer la restitution" as Confirm
+  }
+}
+
+Member -- Logout
+Member -- ViewProfile
+Member -- EditProfile
+Member -- Dashboard
+Member -- Publish
+Member -- ViewOwn
+Member -- EditOwn
+Member -- DeleteOwn
+Member -- Flag
+Member -- OwnerClaim
+Member -- FinderSignal
+Member -- Sent
+Member -- Received
+Member -- Accept
+Member -- Reject
+Member -- Cancel
+Member -- Confirm
+
+Lost --|> Publish
+Found --|> Publish
+OwnerClaim --|> SendClaim
+FinderSignal --|> SendClaim
+
+note right of SendClaim
+  L'annonce doit être approuvée et OPEN.
+  Le membre ne peut pas agir sur sa propre annonce.
+  Le compte doit être actif.
+end note
+
+note right of OwnerClaim
+  Uniquement pour une annonce FOUND.
+end note
+
+note right of FinderSignal
+  Uniquement pour une annonce LOST.
+end note
+
+note bottom of Accept
+  L'auteur de l'annonce traite les demandes reçues.
+  Une seule demande acceptée peut être active
+  sur une annonce à la fois.
+end note
+
+note bottom of Confirm
+  Les deux participants confirment la restitution.
+  L'acceptation d'une demande ne clôt pas
+  automatiquement l'annonce.
+end note
+
+@enduml
