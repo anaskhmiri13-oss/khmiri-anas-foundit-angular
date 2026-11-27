@@ -2,7 +2,7 @@
 
 **Version :** 1.2  
 **Référence fonctionnelle :** cahier des charges FoundIt AI v1.2 validé le 27/11/2026  
-**Statut :** proposition de conception du diagramme de classes, en attente de prévisualisation et de validation.
+**Statut :** diagramme de classes validé le 27/11/2026.
 
 ## 1. Entités métier persistées
 
@@ -132,4 +132,4 @@ Le diagramme ne fige pas les détails physiques suivants :
 - indexation SQL des champs utilisés pour la recherche classique ;
 - éventuel cache des suggestions, qui n'est pas prévu dans le modèle initial.
 
-Ces décisions seront détaillées dans le schéma PostgreSQL et le mapping Prisma après validation du diagramme de classes.
+Les décisions physiques sont maintenant proposées dans `docs/database/foundit_relational_model.md`, `foundit_postgresql_schema.sql` et `foundit_prisma_schema.prisma`, en attente de revue du modèle relationnel.
