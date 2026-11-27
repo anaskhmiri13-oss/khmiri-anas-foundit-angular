@@ -1,12 +1,13 @@
-# FoundIt — Plateforme de gestion des objets perdus et trouvés
+# FoundIt AI — Plateforme intelligente de gestion des objets perdus et trouvés
 
-FoundIt est une application web Full Stack destinée à centraliser les déclarations d'objets perdus et trouvés, faciliter leur recherche et organiser les demandes de récupération.
+FoundIt AI est une application web Full Stack destinée à centraliser les déclarations d'objets perdus et trouvés, faciliter leur recherche et organiser les demandes de récupération. Une évolution proposée ajoute un moteur de matching sémantique bilingue (français/anglais) basé sur un encodeur de phrases adapté avec PyTorch.
 
 ## Objectifs
 
 - Publier et consulter des annonces d'objets perdus (`LOST`) ou trouvés (`FOUND`).
 - Rechercher et filtrer les annonces par mot-clé, type, catégorie, lieu et date.
 - Envoyer et traiter des demandes de mise en relation.
+- Obtenir des suggestions de correspondance sémantique entre annonces LOST et FOUND (FR/EN).
 - Administrer les utilisateurs, les catégories et la modération.
 
 ## Stack technique prévue
@@ -17,6 +18,7 @@ FoundIt est une application web Full Stack destinée à centraliser les déclara
 | Backend | Node.js, Express, TypeScript |
 | Base de données | PostgreSQL |
 | ORM | Prisma |
+| Service IA | Python, FastAPI, PyTorch, Sentence Transformers (périmètre proposé v1.2) |
 | Documentation API | OpenAPI / Swagger UI |
 | Conteneurisation | Docker, Docker Compose, Nginx |
 | Gestion de versions | Git et GitHub |
@@ -30,6 +32,7 @@ foundit/
 ├── .gitignore
 ├── frontend/
 ├── backend/
+├── ai-service/             # Service Python/FastAPI proposé pour FoundIt AI
 ├── docs/
 │   ├── cahier-des-charges/
 │   └── uml/
@@ -39,13 +42,14 @@ foundit/
 
 ## État du projet
 
-Le dépôt est en phase de conception. Le cahier des charges et le premier diagramme de cas d'utilisation sont en cours de validation. Les applications Angular et Express, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
+Le dépôt est en phase de conception. Le cahier des charges v1.1 constitue la référence initiale ; la version v1.2 propose d'ajouter le moteur de matching sémantique bilingue FoundIt AI et reste soumise à revue. Les diagrammes UML, le modèle relationnel et les maquettes devront être alignés sur le périmètre retenu. Les applications Angular, Express et Python/FastAPI, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
 
-**Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera finalisé lorsque les services frontend et backend auront été initialisés et configurés.
+**Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera finalisé lorsque les services frontend, backend et IA auront été initialisés et configurés.
 
 ## Documentation
 
-- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — proposition de finalisation en attente de validation globale.
+- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — version de référence initiale.
+- [Cahier des charges FoundIt AI v1.2](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.2.md) — proposition de périmètre IA en cours de revue.
 - [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml)
 - `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
