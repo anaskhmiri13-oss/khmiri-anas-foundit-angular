@@ -39,16 +39,17 @@ foundit/
 
 ## État du projet
 
-Le dépôt est en phase de conception. Le cahier des charges et le premier diagramme de cas d'utilisation sont en cours de validation. Les applications Angular et Express, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
+Le dépôt est en phase de conception. Le cahier des charges FoundIt v1.1 a été validé. Les diagrammes UML, le modèle relationnel et les maquettes sont en cours de préparation. Les applications Angular et Express, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
 
 **Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera finalisé lorsque les services frontend et backend auront été initialisés et configurés.
 
 ## Documentation
 
-- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — proposition de finalisation en attente de validation globale.
-- [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml)
-- `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
-- `docs/uml/` : diagrammes UML.
+- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — validé le 27/11/2026.
+- [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml).
+- [Diagramme des cas d'utilisation du membre](docs/uml/foundit_use_case_member.puml).
+- [Diagramme des cas d'utilisation de l'administrateur](docs/uml/foundit_use_case_admin.puml).
+- [Index des diagrammes UML](docs/uml/README.md).
 
 ## Configuration locale
 
