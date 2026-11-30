@@ -1,0 +1,131 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import {
+  login,
+  makeCategory,
+  makeReport,
+  makeUser,
+  newApp,
+  reportPayload,
+} from './helpers.js';
+
+describe('report routes', () => {
+  it('only lists approved and non-deleted reports publicly', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const author = await makeUser(store);
+    await makeReport(store, category.id, author.id);
+    await makeReport(store, category.id, author.id, {
+      moderationStatus: 'PENDING',
+      title: 'Annonce en attente',
+    });
+    const deleted = await makeReport(store, category.id, author.id, {
+      title: 'Annonce supprimée',
+    });
+    await store.softDeleteReport(deleted.id);
+
+    const response = await request(app).get('/api/reports');
+
+    expect(response.status).toBe(200);
+    expect(response.body.total).toBe(1);
+    expect(response.body.items[0].title).toBe('iPhone 14 Pro noir');
+    expect(response.body.items[0]).not.toHaveProperty('userId');
+  });
+
+  it('creates a pending report for an authenticated member', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const author = await makeUser(store);
+    const token = await login(app);
+
+    const anonymous = await request(app)
+      .post('/api/reports')
+      .send(reportPayload(category.id));
+    expect(anonymous.status).toBe(401);
+
+    const response = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send(reportPayload(category.id));
+
+    expect(response.status).toBe(201);
+    expect(response.body.report.moderationStatus).toBe('PENDING');
+    expect(response.body.report.resolutionStatus).toBe('OPEN');
+    expect((await store.findReportById(response.body.report.id))?.userId).toBe(
+      author.id
+    );
+  });
+
+  it('rejects an unknown category and a future date', async () => {
+    const { app, store } = newApp();
+    await makeCategory(store);
+    await makeUser(store);
+    const token = await login(app);
+
+    const unknownCategory = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send(reportPayload('00000000-0000-4000-8000-000000000000'));
+    expect(unknownCategory.status).toBe(400);
+    expect(unknownCategory.body.error.code).toBe('CATEGORY_UNAVAILABLE');
+
+    const future = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...reportPayload((await store.listCategories(false))[0].id), itemDate: '2099-01-01' });
+    expect(future.status).toBe(400);
+  });
+
+  it('enforces ownership on update and delete', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const owner = await makeUser(store);
+    const report = await makeReport(store, category.id, owner.id);
+    await makeUser(store, { email: 'other@example.com' });
+
+    const otherToken = await login(app, 'other@example.com');
+    const forbidden = await request(app)
+      .patch(`/api/reports/${report.id}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ title: 'Titre modifié' });
+    expect(forbidden.status).toBe(403);
+
+    const ownerToken = await login(app);
+    const updated = await request(app)
+      .patch(`/api/reports/${report.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ title: 'Titre modifié par le propriétaire' });
+    expect(updated.status).toBe(200);
+    expect(updated.body.report.moderationStatus).toBe('PENDING');
+
+    const removed = await request(app)
+      .delete(`/api/reports/${report.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(removed.status).toBe(204);
+    expect((await request(app).get('/api/reports')).body.total).toBe(0);
+  });
+
+  it('lets an admin approve a report and filters work', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const author = await makeUser(store);
+    const pending = await makeReport(store, category.id, author.id, {
+      moderationStatus: 'PENDING',
+      type: 'LOST',
+      city: 'Ariana',
+    });
+    await makeReport(store, category.id, author.id, { city: 'Tunis' });
+    await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
+    const adminToken = await login(app, 'admin@example.com');
+
+    const approved = await request(app)
+      .patch(`/api/reports/${pending.id}/moderation`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ moderationStatus: 'APPROVED' });
+    expect(approved.status).toBe(200);
+
+    const filtered = await request(app).get('/api/reports?type=LOST&q=Ariana');
+    expect(filtered.body.total).toBe(1);
+    expect(filtered.body.items[0].city).toBe('Ariana');
+  });
+});

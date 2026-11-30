@@ -13,6 +13,7 @@ coverage/
 
 # Prisma generated artifacts (regenerated locally)
 backend/node_modules/.prisma/
+backend/src/generated/
 
 # Logs
 *.log
