@@ -146,6 +146,7 @@ export class PrismaStore implements Store {
   async listReports(filters: ReportFilters) {
     const where: Record<string, unknown> = {
       moderationStatus: 'APPROVED',
+      resolutionStatus: { not: 'RESOLVED' },
       deletedAt: null,
     };
 
@@ -283,7 +284,12 @@ export class MemoryStore implements Store {
     const query = filters.q?.toLowerCase();
     return this.record(
       this.reports
-        .filter((report) => report.moderationStatus === 'APPROVED' && !report.deletedAt)
+        .filter(
+          (report) =>
+            report.moderationStatus === 'APPROVED' &&
+            report.resolutionStatus !== 'RESOLVED' &&
+            !report.deletedAt
+        )
         .filter((report) => !filters.type || report.type === filters.type)
         .filter((report) => !filters.categoryId || report.categoryId === filters.categoryId)
         .filter((report) => !filters.country || report.country.toLowerCase().includes(filters.country.toLowerCase()))
