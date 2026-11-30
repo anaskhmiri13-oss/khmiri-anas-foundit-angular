@@ -78,12 +78,13 @@
       <a routerLink="/search">Voir toutes les annonces →</a>
     </div>
 
-    <div class="empty-state">
-      <span>📦</span>
-      <h3>Les annonces arrivent bientôt</h3>
-      <p>
-        Les objets signalés apparaîtront ici dès que notre API sera connectée.
-      </p>
+    <div class="recent-grid">
+      @for (report of recentReports; track report.id) {
+        <app-report-card
+          [report]="report"
+          (detailsClick)="onReportDetails($event)"
+        />
+      }
     </div>
   </section>
 

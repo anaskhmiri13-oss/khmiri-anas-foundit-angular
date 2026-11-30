@@ -1,12 +1,16 @@
 import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ALL_CATEGORIES } from '../../../../shared/mocks/reports.mock';
+import { ReportCard } from '../../../../shared/components/report-card/report-card';
+import {
+  ALL_CATEGORIES,
+  MOCK_REPORTS,
+} from '../../../../shared/mocks/reports.mock';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, ReportCard],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -37,6 +41,7 @@ export class Home {
   ];
 
   protected readonly categories = ALL_CATEGORIES;
+  protected readonly recentReports = MOCK_REPORTS.slice(0, 3);
 
   protected selectedCategory = 'Toutes les catégories';
   protected searchQuery = '';
@@ -53,5 +58,9 @@ export class Home {
             : null,
       },
     });
+  }
+
+  protected onReportDetails(reportId: number): void {
+    void this.router.navigate(['/reports', reportId]);
   }
 }
