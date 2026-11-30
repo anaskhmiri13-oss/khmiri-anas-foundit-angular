@@ -1,0 +1,32 @@
+<header class="header">
+  <div class="header__container">
+
+    <a class="header__brand" routerLink="/">
+      <span class="header__logo">F</span>
+      <span class="header__brand-text">
+        FoundIt<span>AI</span>
+      </span>
+    </a>
+
+    <nav class="header__nav" aria-label="Navigation principale">
+      <a routerLink="/" routerLinkActive="active"
+         [routerLinkActiveOptions]="{ exact: true }">
+        Accueil
+      </a>
+
+      <a routerLink="/search" routerLinkActive="active">
+        Rechercher
+      </a>
+
+      <a routerLink="/reports/create" routerLinkActive="active">
+        Publier une annonce
+      </a>
+    </nav>
+
+    <div class="header__actions">
+      <a class="header__login" routerLink="/login">Connexion</a>
+      <a class="header__register" routerLink="/register">S'inscrire</a>
+    </div>
+
+  </div>
+</header>
