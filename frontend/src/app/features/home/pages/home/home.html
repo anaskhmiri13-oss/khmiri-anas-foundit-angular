@@ -42,9 +42,13 @@
 
       <div class="hero__quick-links">
         <span>Recherches populaires :</span>
-        <a href="#">Téléphone</a>
-        <a href="#">Clés</a>
-        <a href="#">Portefeuille</a>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Téléphone' }">
+          Téléphone
+        </a>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Clés' }">Clés</a>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Portefeuille' }">
+          Portefeuille
+        </a>
       </div>
     </div>
   </section>
@@ -71,7 +75,7 @@
         <p>Découvrez les objets récemment signalés.</p>
       </div>
 
-      <a href="/search">Voir toutes les annonces →</a>
+      <a routerLink="/search">Voir toutes les annonces →</a>
     </div>
 
     <div class="empty-state">

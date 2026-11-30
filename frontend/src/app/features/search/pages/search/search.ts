@@ -1,18 +1,12 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ReportCard } from '../../../../shared/components/report-card/report-card';
-
-type ReportType = 'LOST' | 'FOUND';
-
-interface Report {
-  id: number;
-  title: string;
-  description: string;
-  category: string;
-  type: ReportType;
-  location: string;
-  date: string;
-  icon: string;
-}
+import {
+  ALL_CATEGORIES,
+  MOCK_REPORTS,
+  REPORT_CATEGORIES,
+} from '../../../../shared/mocks/reports.mock';
 
 @Component({
   selector: 'app-search',
@@ -22,84 +16,33 @@ interface Report {
   styleUrl: './search.scss',
 })
 export class Search {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   protected readonly searchQuery = signal('');
-  protected readonly selectedType = signal('ALL');
+  protected readonly selectedType = signal<'ALL' | 'LOST' | 'FOUND'>('ALL');
   protected readonly selectedCategory = signal('ALL');
 
-  protected readonly categories = [
-    'Toutes les catégories',
-    'Électronique',
-    'Documents',
-    'Accessoires',
-    'Vêtements',
-    'Autres',
-  ];
-  protected onReportDetails(reportId: number): void {
-  console.log('Annonce sélectionnée :', reportId);
-}
+  protected readonly categories = ALL_CATEGORIES;
+  protected readonly reports = MOCK_REPORTS;
 
-  protected readonly reports: Report[] = [
-    {
-      id: 1,
-      title: 'iPhone 14 Pro noir',
-      description: 'Téléphone retrouvé près de la bibliothèque universitaire.',
-      category: 'Électronique',
-      type: 'FOUND',
-      location: 'Tunis, El Manar',
-      date: '28/11/2026',
-      icon: '📱',
-    },
-    {
-      id: 2,
-      title: 'Portefeuille marron',
-      description: 'Portefeuille en cuir contenant plusieurs cartes.',
-      category: 'Accessoires',
-      type: 'LOST',
-      location: 'Tunis, Centre-ville',
-      date: '27/11/2026',
-      icon: '👛',
-    },
-    {
-      id: 3,
-      title: 'Carte étudiant',
-      description: 'Carte universitaire retrouvée dans le hall.',
-      category: 'Documents',
-      type: 'FOUND',
-      location: 'Ariana, Campus',
-      date: '26/11/2026',
-      icon: '🪪',
-    },
-    {
-      id: 4,
-      title: 'Sac à dos noir',
-      description: 'Sac à dos oublié dans les transports.',
-      category: 'Accessoires',
-      type: 'LOST',
-      location: 'Tunis, La Marsa',
-      date: '25/11/2026',
-      icon: '🎒',
-    },
-    {
-      id: 5,
-      title: 'Clés avec porte-clés bleu',
-      description: 'Petit trousseau de clés retrouvé dans un parc.',
-      category: 'Autres',
-      type: 'FOUND',
-      location: 'Ben Arous',
-      date: '24/11/2026',
-      icon: '🔑',
-    },
-    {
-      id: 6,
-      title: 'Écouteurs sans fil',
-      description: 'Écouteurs blancs perdus dans un café.',
-      category: 'Électronique',
-      type: 'LOST',
-      location: 'Tunis, Mutuelleville',
-      date: '23/11/2026',
-      icon: '🎧',
-    },
-  ];
+  constructor() {
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed())
+      .subscribe((params) => {
+        this.searchQuery.set(params.get('q') ?? '');
+
+        const type = params.get('type');
+        this.selectedType.set(
+          type === 'LOST' || type === 'FOUND' ? type : 'ALL'
+        );
+
+        const category = params.get('category');
+        this.selectedCategory.set(
+          category && REPORT_CATEGORIES.includes(category) ? category : 'ALL'
+        );
+      });
+  }
 
   protected readonly filteredReports = computed(() => {
     const query = this.searchQuery().trim().toLowerCase();
@@ -122,6 +65,10 @@ export class Search {
     });
   });
 
+  protected onReportDetails(reportId: number): void {
+    void this.router.navigate(['/reports', reportId]);
+  }
+
   protected updateSearchQuery(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.searchQuery.set(input.value);
@@ -129,7 +76,7 @@ export class Search {
 
   protected updateType(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.selectedType.set(select.value);
+    this.selectedType.set(select.value as 'ALL' | 'LOST' | 'FOUND');
   }
 
   protected updateCategory(event: Event): void {

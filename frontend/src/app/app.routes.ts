@@ -23,6 +23,13 @@ export const routes: Routes = [
             (m) => m.Search
           ),
       },
+      {
+        path: 'reports/:id',
+        loadComponent: () =>
+          import('./features/reports/pages/report-detail/report-detail').then(
+            (m) => m.ReportDetail
+          ),
+      },
     ],
   },
   {

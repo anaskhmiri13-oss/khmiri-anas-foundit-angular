@@ -1,0 +1,58 @@
+<section class="report-detail-page">
+  <a class="report-detail-page__back" routerLink="/search">
+    ← Retour aux annonces
+  </a>
+
+  @if (report(); as report) {
+    <article class="detail-card">
+      <div class="detail-card__visual">
+        <span class="detail-card__icon">{{ report.icon }}</span>
+        <span
+          class="detail-card__badge"
+          [class.detail-card__badge--lost]="report.type === 'LOST'"
+          [class.detail-card__badge--found]="report.type === 'FOUND'"
+        >
+          {{ report.type === 'LOST' ? 'Objet perdu' : 'Objet trouvé' }}
+        </span>
+      </div>
+
+      <div class="detail-card__body">
+        <span class="detail-card__eyebrow">{{ report.category }}</span>
+        <h1>{{ report.title }}</h1>
+        <p class="detail-card__description">{{ report.description }}</p>
+
+        <dl class="detail-card__meta">
+          <div>
+            <dt>Type</dt>
+            <dd>{{ report.type === 'LOST' ? 'Perdu' : 'Trouvé' }}</dd>
+          </div>
+          <div>
+            <dt>Lieu</dt>
+            <dd>{{ report.location }}</dd>
+          </div>
+          <div>
+            <dt>Date</dt>
+            <dd>{{ report.date }}</dd>
+          </div>
+        </dl>
+
+        <div class="detail-card__notice">
+          Les demandes de mise en relation seront disponibles dès que le
+          backend sera connecté. Pour l'instant, vous pouvez explorer les
+          autres annonces de la communauté.
+        </div>
+
+        <a class="detail-card__cta" routerLink="/search">
+          Explorer les annonces
+        </a>
+      </div>
+    </article>
+  } @else {
+    <div class="detail-empty">
+      <span>🔎</span>
+      <h1>Annonce introuvable</h1>
+      <p>Cette annonce n'existe pas ou n'est plus disponible.</p>
+      <a routerLink="/search">Voir toutes les annonces</a>
+    </div>
+  }
+</section>

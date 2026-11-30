@@ -1,17 +1,5 @@
 import { Component, input, output } from '@angular/core';
-
-type ReportType = 'LOST' | 'FOUND';
-
-interface Report {
-  id: number;
-  title: string;
-  description: string;
-  category: string;
-  type: ReportType;
-  location: string;
-  date: string;
-  icon: string;
-}
+import { Report } from '../../models/report.model';
 
 @Component({
   selector: 'app-report-card',
