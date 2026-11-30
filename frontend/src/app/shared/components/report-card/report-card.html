@@ -1,0 +1,41 @@
+<article class="report-card">
+
+  <div class="report-card__visual">
+    <span class="report-card__icon">{{ report().icon }}</span>
+
+    <span
+      class="report-card__badge"
+      [class.report-card__badge--lost]="report().type === 'LOST'"
+      [class.report-card__badge--found]="report().type === 'FOUND'"
+    >
+      {{ report().type === 'LOST' ? 'Objet perdu' : 'Objet trouvé' }}
+    </span>
+  </div>
+
+  <div class="report-card__content">
+
+    <div class="report-card__category">
+      {{ report().category }}
+    </div>
+
+    <h3>{{ report().title }}</h3>
+
+    <p class="report-card__description">
+      {{ report().description }}
+    </p>
+
+    <div class="report-card__meta">
+      <span>📍 {{ report().location }}</span>
+      <span>📅 {{ report().date }}</span>
+    </div>
+
+    <button
+      class="report-card__button"
+      type="button"
+      (click)="onViewDetails()"
+    >
+      Voir les détails
+    </button>
+
+  </div>
+</article>

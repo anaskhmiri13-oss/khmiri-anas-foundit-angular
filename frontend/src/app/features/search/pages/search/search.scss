@@ -1,0 +1,247 @@
+
+:host {
+  display: block;
+}
+
+.search-page {
+  width: min(100% - 48px, var(--container-width));
+  margin: 0 auto;
+  padding: 56px 0 80px;
+
+  &__heading {
+    margin-bottom: 32px;
+
+    h1 {
+      margin: 12px 0;
+      color: var(--color-navy);
+      font-size: clamp(30px, 4vw, 42px);
+      font-weight: 800;
+      letter-spacing: -1.5px;
+
+      span {
+        color: var(--color-primary);
+      }
+    }
+
+    p {
+      margin: 0;
+      color: var(--color-text-secondary);
+      font-size: 16px;
+    }
+  }
+
+  &__eyebrow {
+    color: var(--color-primary);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+  }
+}
+
+.search-panel {
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-sm);
+
+  &__input {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    min-height: 54px;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    transition: border-color 0.2s ease;
+
+    &:focus-within {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+    }
+
+    input {
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--color-text);
+      font-size: 14px;
+
+      &::placeholder {
+        color: #94a3b8;
+      }
+    }
+  }
+
+  &__icon {
+    color: var(--color-primary);
+    font-size: 28px;
+  }
+
+  &__filters {
+    display: flex;
+    align-items: flex-end;
+    gap: 18px;
+    margin-top: 20px;
+  }
+
+  &__filter {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    label {
+      color: var(--color-text);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--color-border);
+      border-radius: 9px;
+      background: white;
+      color: var(--color-text);
+      outline: none;
+      cursor: pointer;
+
+      &:focus {
+        border-color: var(--color-primary);
+      }
+    }
+  }
+
+  &__reset {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--color-border);
+    border-radius: 9px;
+    background: white;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+
+    &:hover {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+      background: var(--color-subtle-blue);
+    }
+  }
+}
+
+.results-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 40px 0 20px;
+
+  h2 {
+    margin: 0;
+    color: var(--color-navy);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  p {
+    margin: 5px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+  }
+}
+
+.empty-state {
+  padding: 60px 24px;
+  text-align: center;
+  background: white;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--border-radius-lg);
+
+  &__icon {
+    font-size: 42px;
+  }
+
+  h3 {
+    margin: 16px 0 8px;
+    color: var(--color-navy);
+    font-size: 20px;
+  }
+
+  p {
+    margin: 0 0 20px;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+  }
+
+  button {
+    padding: 11px 18px;
+    border: none;
+    border-radius: 9px;
+    background: var(--color-primary);
+    color: white;
+    font-weight: 700;
+
+    &:hover {
+      background: var(--color-navy);
+    }
+  }
+}
+
+// Desktop : 3 colonnes
+.reports-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+
+// Tablette : 2 colonnes
+@media (max-width: 1024px) {
+  .reports-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .search-panel__filters {
+    flex-wrap: wrap;
+  }
+
+  .search-panel__filter {
+    min-width: 180px;
+  }
+}
+
+// Mobile : 1 colonne
+@media (max-width: 600px) {
+  .search-page {
+    width: calc(100% - 32px);
+    padding: 36px 0 56px;
+
+    &__heading h1 {
+      font-size: 30px;
+    }
+  }
+
+  .search-panel {
+    padding: 16px;
+
+    &__filters {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    &__filter {
+      width: 100%;
+    }
+  }
+
+  .reports-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

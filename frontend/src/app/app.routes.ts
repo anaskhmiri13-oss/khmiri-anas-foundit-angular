@@ -1,3 +1,4 @@
+
 import { Routes } from '@angular/router';
 
 export const routes: Routes = [
@@ -13,6 +14,13 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/home/pages/home/home').then(
             (m) => m.Home
+          ),
+      },
+      {
+        path: 'search',
+        loadComponent: () =>
+          import('./features/search/pages/search/search').then(
+            (m) => m.Search
           ),
       },
     ],
