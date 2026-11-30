@@ -37,6 +37,18 @@ export const routes: Routes = [
             (m) => m.ReportDetail
           ),
       },
+      {
+        path: 'login',
+        loadComponent: () =>
+          import('./features/auth/pages/login/login').then((m) => m.Login),
+      },
+      {
+        path: 'register',
+        loadComponent: () =>
+          import('./features/auth/pages/register/register').then(
+            (m) => m.Register
+          ),
+      },
     ],
   },
   {
