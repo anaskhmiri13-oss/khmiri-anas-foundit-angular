@@ -1,7 +1,7 @@
 name: foundit
 
-# Initial development stage: PostgreSQL only.
-# Add the backend and frontend services once their Dockerfiles are available.
+# FoundIt AI stack: PostgreSQL + Express API.
+# The frontend and the Python AI service will be added once their Dockerfiles exist.
 services:
   db:
     image: postgres:16-alpine
@@ -20,6 +20,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    build: ./backend
+    container_name: foundit-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-foundit}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-foundit}?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:4200}
+    ports:
+      - "${API_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   foundit_postgres_data:

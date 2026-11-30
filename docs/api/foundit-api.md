@@ -1,0 +1,128 @@
+# FoundIt AI — contrat API (MVP)
+
+Base URL : `http://localhost:3000/api`  
+Stack : Express 5 + TypeScript + Prisma 7 + PostgreSQL 16.  
+CORS : définir `CORS_ORIGIN` (par défaut `http://localhost:4200` dans le compose) pour autoriser le frontend Angular en développement.  
+Ce document décrit le **premier jalon backend** : authentification, catégories, annonces. Les demandes, signalements, modération avancée et matching IA sont documentés dans le cahier des charges mais pas encore exposés.
+
+## Réponse d'erreur
+
+Toutes les erreurs ont la forme :
+
+```json
+{ "error": { "code": "FORBIDDEN", "message": "..." } }
+```
+
+Les erreurs de validation (Zod) ajoutent `issues: [{ path, message }]` et utilisent le code `VALIDATION_ERROR`.
+
+## Authentification
+
+Les routes protégées exigent `Authorization: Bearer <token>`. Le JWT contient `sub` (id utilisateur) et `role`. Le middleware recharge l'utilisateur à chaque requête : un compte `SUSPENDED` est refusé (RG06). Le mot de passe est haché avec bcrypt (10 tours) et n'est jamais renvoyé.
+
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Crée un membre `MEMBER`, e-mail normalisé |
+| POST | `/auth/login` | Public | Vérifie les identifiants, renvoie un JWT |
+| POST | `/auth/logout` | Membre | Réponse informative ; le client supprime son token (JWT sans état) |
+| GET | `/auth/me` | Membre | Profil public de l'utilisateur connecté |
+
+### `POST /auth/register`
+
+```json
+{
+  "fullName": "Anas Khmiri",
+  "email": "Anas@Example.com",
+  "password": "motdepasse123",
+  "phone": "00 000 000 000"
+}
+```
+
+Réponse `201` : `{ "user": { "id", "fullName", "email", "phone", "role", "accountStatus", "createdAt" } }`.  
+Conflit : `409 EMAIL_TAKEN`.
+
+### `POST /auth/login`
+
+```json
+{ "email": "anas@example.com", "password": "motdepasse123" }
+```
+
+Réponse `200` : `{ "token": "...", "user": { ... } }`. Identifiants invalides : `401`. Compte suspendu : `403`.
+
+## Catégories
+
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| GET | `/categories` | Public | Catégories actives, triées par nom |
+| POST | `/categories` | ADMIN | Crée une catégorie active |
+| PATCH | `/categories/:id` | ADMIN | Modifie nom, description ou `isActive` |
+| DELETE | `/categories/:id` | ADMIN | Suppression refusée si des annonces l'utilisent (`409 CATEGORY_IN_USE`) |
+
+`POST` accepte `{ "name": "Livres", "description": "..." }`.
+
+## Annonces (`ItemReport`)
+
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| GET | `/reports` | Public | Annonces `APPROVED` non supprimées, filtrables et paginées |
+| GET | `/reports/:id` | Public | Détail d'une annonce approuvée |
+| POST | `/reports` | Membre | Crée une annonce `PENDING` / `OPEN` (RG09) |
+| PATCH | `/reports/:id` | Auteur ou ADMIN | Modifie l'annonce ; repasse en `PENDING` si champ principal modifié (RG11) |
+| DELETE | `/reports/:id` | Auteur ou ADMIN | Suppression logique via `deletedAt` (RG13) |
+| PATCH | `/reports/:id/moderation` | ADMIN | Fixe `moderationStatus` à `PENDING`, `APPROVED` ou `REJECTED` (RG12) |
+
+### Filtres de `GET /reports`
+
+`q` (titre, description, ville, pays), `type` (`LOST`/`FOUND`), `categoryId`, `country`, `city`, `page` (défaut 1), `pageSize` (défaut 20, max 50).
+
+Réponse :
+
+```json
+{
+  "items": [{ "id": "...", "title": "...", "type": "FOUND", "moderationStatus": "APPROVED", "...": "..." }],
+  "total": 1,
+  "page": 1,
+  "pageSize": 20
+}
+```
+
+### Création
+
+```json
+{
+  "title": "iPhone 14 Pro noir",
+  "description": "Téléphone retrouvé près de la bibliothèque.",
+  "type": "FOUND",
+  "categoryId": "<uuid d'une catégorie active>",
+  "country": "Tunisie",
+  "city": "Tunis",
+  "locationDetails": "El Manar",
+  "itemDate": "2026-11-28",
+  "imageUrl": "https://..."
+}
+```
+
+Règles appliquées : champs obligatoires et longueurs minimales (RG07), type limité à `LOST`/`FOUND` (RG08), catégorie active existante, date pas dans le futur. Coordonnées privées absentes des réponses publiques (RG25).
+
+## Démarrage local
+
+```bash
+cp .env.example .env          # à la racine : POSTGRES_PASSWORD et JWT_SECRET
+cp backend/.env.example backend/.env
+docker compose up -d db
+cd backend
+npm install                   # génère le client Prisma via postinstall
+npm run db:migrate            # applique docs/database/foundit_postgresql_schema.sql
+npm run db:seed               # catégories + comptes de démonstration
+npm run dev                   # http://localhost:3000/api/health
+npm test                      # tests sans base de données (store en mémoire)
+```
+
+Comptes du seed : `admin@foundit.local` et `member@foundit.local`, mot de passe `Admin12345` (surchargeable via `SEED_PASSWORD`, `SEED_ADMIN_EMAIL`, `SEED_MEMBER_EMAIL`).
+
+## Non encore implémenté
+
+- Demandes de mise en relation (`/reports/:id/claims`, `/claims/sent`, `/claims/received`) et transitions de statut (RG14–RG23).
+- Signalements (`/reports/:id/flags`, RG24–RG28).
+- Administration complète (utilisateurs, statistiques, modération des signalements).
+- Suggestions IA via le service Python/FastAPI (`GET /reports/:id/matches`).
+- Swagger UI : le contrat est maintenu dans ce fichier pour l'instant.
