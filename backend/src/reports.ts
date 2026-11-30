@@ -150,6 +150,7 @@ export function reportsRouter(store: Store): Router {
       if (
         !report ||
         report.moderationStatus !== 'APPROVED' ||
+        report.resolutionStatus === 'RESOLVED' ||
         report.deletedAt
       ) {
         throw notFound('Report not found');
