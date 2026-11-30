@@ -63,14 +63,16 @@ Réponse `200` : `{ "token": "...", "user": { ... } }`. Identifiants invalides :
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
-| GET | `/reports` | Public | Annonces `APPROVED` non supprimées, filtrables et paginées |
-| GET | `/reports/:id` | Public | Détail d'une annonce approuvée |
+| GET | `/reports` | Public | Annonces `APPROVED`, non supprimées et non résolues, filtrables et paginées |
+| GET | `/reports/:id` | Public | Détail d'une annonce approuvée, non supprimée et non résolue |
 | POST | `/reports` | Membre | Crée une annonce `PENDING` / `OPEN` (RG09) |
 | PATCH | `/reports/:id` | Auteur ou ADMIN | Modifie l'annonce ; repasse en `PENDING` si champ principal modifié (RG11) |
 | DELETE | `/reports/:id` | Auteur ou ADMIN | Suppression logique via `deletedAt` (RG13) |
 | PATCH | `/reports/:id/moderation` | ADMIN | Fixe `moderationStatus` à `PENDING`, `APPROVED` ou `REJECTED` (RG12) |
 
 ### Filtres de `GET /reports`
+
+Les endpoints publics de liste et de détail masquent les annonces dont le statut de résolution est `RESOLVED`. Les annonces `OPEN` et `IN_PROGRESS` restent accessibles tant qu'elles sont approuvées et non supprimées.
 
 `q` (titre, description, ville, pays), `type` (`LOST`/`FOUND`), `categoryId`, `country`, `city`, `page` (défaut 1), `pageSize` (défaut 20, max 50).
 
