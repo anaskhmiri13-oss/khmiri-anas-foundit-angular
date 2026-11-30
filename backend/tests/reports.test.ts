@@ -128,4 +128,40 @@ describe('report routes', () => {
     expect(filtered.body.total).toBe(1);
     expect(filtered.body.items[0].city).toBe('Ariana');
   });
+
+  it('hides resolved reports from public list and detail endpoints', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const author = await makeUser(store);
+
+    const open = await makeReport(store, category.id, author.id, {
+      title: 'Annonce ouverte',
+    });
+    const resolved = await makeReport(store, category.id, author.id, {
+      title: 'Annonce résolue',
+    });
+    await store.updateReport(resolved.id, { resolutionStatus: 'RESOLVED' });
+
+    const inProgress = await makeReport(store, category.id, author.id, {
+      title: 'Annonce en cours',
+    });
+    await store.updateReport(inProgress.id, { resolutionStatus: 'IN_PROGRESS' });
+
+    const list = await request(app).get('/api/reports');
+
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBe(2);
+    const publicIds = list.body.items.map((item: { id: string }) => item.id);
+    expect(publicIds).toEqual(expect.arrayContaining([open.id, inProgress.id]));
+    expect(publicIds).not.toContain(resolved.id);
+
+    const resolvedDetail = await request(app).get(`/api/reports/${resolved.id}`);
+    expect(resolvedDetail.status).toBe(404);
+
+    const inProgressDetail = await request(app).get(
+      `/api/reports/${inProgress.id}`
+    );
+    expect(inProgressDetail.status).toBe(200);
+  });
+
 });
