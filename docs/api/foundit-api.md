@@ -128,6 +128,7 @@ L'application Angular consomme ce contrat depuis `http://localhost:4200` :
 - URL de l'API : `frontend/src/environments/environment.ts` (`/api` en production, derrière un reverse proxy).
 - Services : `frontend/src/app/core/auth.service.ts`, `categories.service.ts`, `reports.service.ts`.
 - JWT : stocké dans `sessionStorage` (`foundit.auth.token`) et ajouté par `auth.interceptor.ts` aux requêtes `/api/*`.
+- Session : `provideAppInitializer` attend `GET /auth/me` avant d'afficher l'interface ; un token invalide/expiré est alors supprimé. `authGuard` protège `/reports/create` et conserve la page demandée dans `returnUrl`.
 - Parcours couvert : inscription → connexion → publication (statut `PENDING`) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`.
 - Les mocks frontend ont été supprimés ; les tests Angular utilisent `HttpTestingController`.
 

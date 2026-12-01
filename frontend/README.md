@@ -10,6 +10,13 @@ Le frontend consomme l'API Express via `HttpClient` :
 - `src/app/core/` : services `AuthService`, `CategoriesService`, `ReportsService`, interceptor JWT et gestion des erreurs API.
 - Le JWT est conservé dans `sessionStorage` sous `foundit.auth.token` ; il est ajouté automatiquement à toutes les requêtes vers l'API et supprimé à la déconnexion.
 
+### Session et routes protégées
+
+- Au démarrage, `provideAppInitializer` attend `GET /auth/me` : l'interface ne s'affiche jamais avec un token périmé encore marqué « connecté ».
+- `authGuard` protège `/reports/create` et renvoie vers `/login?returnUrl=...` ; après connexion, l'utilisateur revient à la page demandée.
+- Si `/auth/me` refuse le token (invalide ou expiré), le token local est supprimé et le header repasse à l'état non connecté.
+- La déconnexion appelle `POST /auth/logout` puis efface la session locale, même si l'API refuse un token expiré.
+
 Pour lancer le parcours complet :
 
 ```bash
