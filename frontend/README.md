@@ -2,6 +2,25 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
 
+## Connexion à l'API FoundIt
+
+Le frontend consomme l'API Express via `HttpClient` :
+
+- `src/environments/environment.ts` : `http://localhost:3000/api` en développement (remplacé par `/api` dans le build production).
+- `src/app/core/` : services `AuthService`, `CategoriesService`, `ReportsService`, interceptor JWT et gestion des erreurs API.
+- Le JWT est conservé dans `sessionStorage` sous `foundit.auth.token` ; il est ajouté automatiquement à toutes les requêtes vers l'API et supprimé à la déconnexion.
+
+Pour lancer le parcours complet :
+
+```bash
+# À la racine du dépôt, après avoir rempli .env
+docker compose up -d db api
+cd backend && npm install && npm run db:migrate && npm run db:seed
+cd ../frontend && npm install && npm start
+```
+
+Ensuite ouvrir `http://localhost:4200`. Les mocks ont été supprimés : les tests unitaires mockent l'API avec `HttpTestingController`.
+
 ## Development server
 
 To start a local development server, run:

@@ -121,6 +121,24 @@ npm test                      # tests sans base de données (store en mémoire)
 
 Comptes du seed : `admin@foundit.local` et `member@foundit.local`, mot de passe `Admin12345` (surchargeable via `SEED_PASSWORD`, `SEED_ADMIN_EMAIL`, `SEED_MEMBER_EMAIL`).
 
+## Frontend branché
+
+L'application Angular consomme ce contrat depuis `http://localhost:4200` :
+
+- URL de l'API : `frontend/src/environments/environment.ts` (`/api` en production, derrière un reverse proxy).
+- Services : `frontend/src/app/core/auth.service.ts`, `categories.service.ts`, `reports.service.ts`.
+- JWT : stocké dans `sessionStorage` (`foundit.auth.token`) et ajouté par `auth.interceptor.ts` aux requêtes `/api/*`.
+- Parcours couvert : inscription → connexion → publication (statut `PENDING`) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`.
+- Les mocks frontend ont été supprimés ; les tests Angular utilisent `HttpTestingController`.
+
+```bash
+cd frontend
+npm install
+npm start      # http://localhost:4200
+npm test -- --watch=false
+npm run build -- --configuration production
+```
+
 ## Non encore implémenté
 
 - Demandes de mise en relation (`/reports/:id/claims`, `/claims/sent`, `/claims/received`) et transitions de statut (RG14–RG23).
