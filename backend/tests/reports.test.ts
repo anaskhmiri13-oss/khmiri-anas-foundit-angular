@@ -118,15 +118,73 @@ describe('report routes', () => {
     await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
     const adminToken = await login(app, 'admin@example.com');
 
+    const hiddenBeforeApproval = await request(app).get(
+      `/api/reports/${pending.id}`
+    );
+    expect(hiddenBeforeApproval.status).toBe(404);
+
     const approved = await request(app)
       .patch(`/api/reports/${pending.id}/moderation`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ moderationStatus: 'APPROVED' });
     expect(approved.status).toBe(200);
+    expect(approved.body.report.moderationStatus).toBe('APPROVED');
+
+    const visibleAfterApproval = await request(app).get(
+      `/api/reports/${pending.id}`
+    );
+    expect(visibleAfterApproval.status).toBe(200);
 
     const filtered = await request(app).get('/api/reports?type=LOST&q=Ariana');
     expect(filtered.body.total).toBe(1);
     expect(filtered.body.items[0].city).toBe('Ariana');
+  });
+
+  it('filters by keyword, type, category, country and city', async () => {
+    const { app, store } = newApp();
+    const electronics = await makeCategory(store);
+    const books = await store.createCategory({
+      name: 'Livres',
+      description: 'Romans et manuels',
+    });
+    const author = await makeUser(store);
+
+    const target = await makeReport(store, electronics.id, author.id, {
+      title: 'iPhone perdu',
+      type: 'LOST',
+      city: 'Ariana',
+    });
+    await store.createReport({
+      title: 'Roman retrouvé',
+      description: 'Livre retrouvé en librairie.',
+      type: 'FOUND',
+      country: 'France',
+      city: 'Paris',
+      locationDetails: null,
+      itemDate: new Date('2026-11-27T00:00:00Z'),
+      imageUrl: null,
+      userId: author.id,
+      categoryId: books.id,
+      moderationStatus: 'APPROVED',
+      resolutionStatus: 'OPEN',
+    });
+
+    const queries = [
+      'q=iPhone',
+      'type=LOST',
+      `categoryId=${electronics.id}`,
+      'country=Tunisie',
+      'city=Ariana',
+    ];
+
+    for (const query of queries) {
+      const response = await request(app).get(`/api/reports?${query}`);
+      expect(response.status).toBe(200);
+      expect(response.body.total).toBe(1);
+      expect(response.body.items[0].id).toBe(target.id);
+    }
+
+    expect((await store.findReportById(target.id))?.title).toBe('iPhone perdu');
   });
 
   it('hides resolved reports from public list and detail endpoints', async () => {

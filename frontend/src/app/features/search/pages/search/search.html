@@ -53,6 +53,28 @@
         </select>
       </div>
 
+      <div class="search-panel__filter">
+        <label for="report-country">Pays</label>
+        <input
+          id="report-country"
+          type="text"
+          placeholder="Ex. : Tunisie"
+          [value]="selectedCountry()"
+          (input)="updateCountry($event)"
+        />
+      </div>
+
+      <div class="search-panel__filter">
+        <label for="report-city">Ville</label>
+        <input
+          id="report-city"
+          type="text"
+          placeholder="Ex. : Tunis"
+          [value]="selectedCity()"
+          (input)="updateCity($event)"
+        />
+      </div>
+
       <button
         type="button"
         class="search-panel__reset"

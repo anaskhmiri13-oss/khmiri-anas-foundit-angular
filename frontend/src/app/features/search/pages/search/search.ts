@@ -24,6 +24,8 @@ export class Search {
   readonly searchQuery = signal('');
   readonly selectedType = signal<'ALL' | ReportType>('ALL');
   readonly selectedCategory = signal('ALL');
+  readonly selectedCountry = signal('');
+  readonly selectedCity = signal('');
 
   readonly categories = this.categoriesApi.categories;
   readonly reports = signal<Report[]>([]);
@@ -35,20 +37,43 @@ export class Search {
     () => new Map(this.categories().map((category) => [category.id, category.name]))
   );
 
+  private appliedFilterKey = '';
+
   constructor() {
     this.categoriesApi.load().pipe(takeUntilDestroyed()).subscribe({
       error: (error: unknown) => this.error.set(apiErrorMessage(error)),
     });
 
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.searchQuery.set(params.get('q') ?? '');
-
+      const q = (params.get('q') ?? '').trim();
       const type = params.get('type');
+      const categoryId = params.get('categoryId') ?? 'ALL';
+      const country = (params.get('country') ?? '').trim();
+      const city = (params.get('city') ?? '').trim();
+      const key = this.filterKey(q, type ?? 'ALL', categoryId, country, city);
+
+      // applyFilters() already loaded these values before syncing the URL.
+      if (key === this.appliedFilterKey) return;
+      this.appliedFilterKey = key;
+
+      this.searchQuery.set(q);
       this.selectedType.set(type === 'LOST' || type === 'FOUND' ? type : 'ALL');
-      this.selectedCategory.set(params.get('categoryId') ?? 'ALL');
+      this.selectedCategory.set(categoryId);
+      this.selectedCountry.set(country);
+      this.selectedCity.set(city);
 
       this.loadReports();
     });
+  }
+
+  private filterKey(
+    q: string,
+    type: string,
+    categoryId: string,
+    country: string,
+    city: string
+  ): string {
+    return JSON.stringify({ q, type, categoryId, country, city });
   }
 
   categoryName(id: string): string {
@@ -66,6 +91,8 @@ export class Search {
         type: type === 'ALL' ? undefined : type,
         categoryId:
           this.selectedCategory() === 'ALL' ? undefined : this.selectedCategory(),
+        country: this.selectedCountry().trim() || undefined,
+        city: this.selectedCity().trim() || undefined,
         pageSize: 50,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -85,15 +112,24 @@ export class Search {
   }
 
   private applyFilters(): void {
-    // Refresh immediately, then keep the URL shareable/bookmarkable.
+    const q = this.searchQuery().trim();
+    const type = this.selectedType();
+    const categoryId = this.selectedCategory();
+    const country = this.selectedCountry().trim();
+    const city = this.selectedCity().trim();
+
+    // Refresh immediately, then keep the URL shareable/bookmarkable. The
+    // queryParamMap subscription will see the same key and skip a second call.
+    this.appliedFilterKey = this.filterKey(q, type, categoryId, country, city);
     this.loadReports();
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
-        q: this.searchQuery().trim() || null,
-        type: this.selectedType() === 'ALL' ? null : this.selectedType(),
-        categoryId:
-          this.selectedCategory() === 'ALL' ? null : this.selectedCategory(),
+        q: q || null,
+        type: type === 'ALL' ? null : type,
+        categoryId: categoryId === 'ALL' ? null : categoryId,
+        country: country || null,
+        city: city || null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -120,10 +156,22 @@ export class Search {
     this.applyFilters();
   }
 
+  updateCountry(event: Event): void {
+    this.selectedCountry.set((event.target as HTMLInputElement).value);
+    this.applyFilters();
+  }
+
+  updateCity(event: Event): void {
+    this.selectedCity.set((event.target as HTMLInputElement).value);
+    this.applyFilters();
+  }
+
   resetFilters(): void {
     this.searchQuery.set('');
     this.selectedType.set('ALL');
     this.selectedCategory.set('ALL');
+    this.selectedCountry.set('');
+    this.selectedCity.set('');
     this.applyFilters();
   }
 }

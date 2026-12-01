@@ -14,8 +14,9 @@
       <h2>Annonce envoyée en modération</h2>
       <p>
         « {{ report.title }} » est enregistrée avec le statut
-        {{ report.moderationStatus }}. Elle sera visible une fois approuvée par
-        un administrateur.
+        {{ report.moderationStatus }}. Elle n'apparaîtra pas immédiatement dans
+        la recherche publique : elle sera visible une fois approuvée par un
+        administrateur.
       </p>
       <div class="success-card__actions">
         <button type="button" (click)="reset()">Créer une autre annonce</button>
