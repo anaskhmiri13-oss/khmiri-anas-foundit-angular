@@ -18,6 +18,13 @@ export function passwordsMatch(control: AbstractControl): ValidationErrors | nul
   return password === confirmation ? null : { passwordsMatch: true };
 }
 
+/** The API trims the name and requires at least two meaningful characters. */
+export function meaningfulName(control: AbstractControl): ValidationErrors | null {
+  return (control.value as string).trim().length >= 2
+    ? null
+    : { meaningfulName: true };
+}
+
 @Component({
   selector: 'app-register',
   standalone: true,
@@ -36,13 +43,20 @@ export class Register {
     {
       fullName: new FormControl('', {
         nonNullable: true,
-        validators: [Validators.required, Validators.minLength(2)],
+        validators: [
+          Validators.required,
+          Validators.minLength(2),
+          meaningfulName,
+        ],
       }),
       email: new FormControl('', {
         nonNullable: true,
         validators: [Validators.required, Validators.email],
       }),
-      phone: new FormControl('', { nonNullable: true }),
+      phone: new FormControl('', {
+        nonNullable: true,
+        validators: [Validators.maxLength(30)],
+      }),
       password: new FormControl('', {
         nonNullable: true,
         validators: [Validators.required, Validators.minLength(8)],

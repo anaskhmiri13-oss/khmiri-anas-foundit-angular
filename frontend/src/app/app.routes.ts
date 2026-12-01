@@ -1,5 +1,6 @@
 
 import { Routes } from '@angular/router';
+import { authGuard } from './core/auth.guard';
 
 export const routes: Routes = [
   {
@@ -25,6 +26,7 @@ export const routes: Routes = [
       },
       {
         path: 'reports/create',
+        canActivate: [authGuard],
         loadComponent: () =>
           import('./features/reports/pages/report-create/report-create').then(
             (m) => m.ReportCreate

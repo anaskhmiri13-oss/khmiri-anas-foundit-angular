@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   AuthResponse,
@@ -54,12 +54,20 @@ export class AuthService {
     );
   }
 
-  /** Reuse an existing session token on a fresh page load. */
-  restoreSession(): void {
-    if (!this.token()) return;
-    this.me().subscribe({
-      error: () => this.clear(),
-    });
+  /**
+   * Reuse an existing session token on a fresh page load. The returned
+   * observable is used by the app initializer so the UI never renders with
+   * a stale/invalid token before it has been verified by /auth/me.
+   */
+  restoreSession(): Observable<PublicUser | null> {
+    if (!this.token()) return of(null);
+
+    return this.me().pipe(
+      catchError(() => {
+        this.clear();
+        return of(null);
+      })
+    );
   }
 
   clear(): void {

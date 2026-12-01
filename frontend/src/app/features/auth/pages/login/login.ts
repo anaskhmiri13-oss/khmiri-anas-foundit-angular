@@ -1,8 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../../core/api-error';
 import { AuthService } from '../../../../core/auth.service';
+
+/** Only allow redirects to an internal path, never to another origin. */
+function internalReturnUrl(value: string | null): string {
+  return value?.startsWith('/') && !value.startsWith('//') ? value : '/';
+}
 
 @Component({
   selector: 'app-login',
@@ -15,6 +20,7 @@ export class Login {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly submitted = signal(false);
   readonly error = signal<string | null>(null);
@@ -39,7 +45,9 @@ export class Login {
       next: () => {
         this.submitted.set(true);
         this.loading.set(false);
-        void this.router.navigate(['/']);
+        void this.router.navigate([
+          internalReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')),
+        ]);
       },
       error: (error: unknown) => {
         this.error.set(apiErrorMessage(error, 'Identifiants invalides.'));

@@ -97,4 +97,77 @@ describe('Register', () => {
     expect(fixture.componentInstance.error()).toBe('Email already registered');
     expect(fixture.componentInstance.submitted()).toBeNull();
   });
+
+  it('rejects an invalid email and a short password locally', async () => {
+    const fixture = TestBed.createComponent(Register);
+    await fixture.whenStable();
+
+    fixture.componentInstance.form.patchValue({
+      fullName: 'Anas Khmiri',
+      email: 'pas-un-email',
+      password: 'court',
+      confirmPassword: 'court',
+    });
+    fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.form.controls.email.errors).toHaveProperty(
+      'email'
+    );
+    expect(
+      fixture.componentInstance.form.controls.password.errors
+    ).toHaveProperty('minlength');
+    expect(fixture.componentInstance.submitted()).toBeNull();
+    http.expectNone(`${API_URL}/auth/register`);
+    expect(fixture.nativeElement.textContent).toContain('adresse e-mail valide');
+    expect(fixture.nativeElement.textContent).toContain('8 caractères');
+  });
+
+  it('rejects a blank name locally', async () => {
+    const fixture = TestBed.createComponent(Register);
+    await fixture.whenStable();
+
+    fixture.componentInstance.form.patchValue({
+      fullName: '   ',
+      email: 'anas@example.com',
+      password: 'motdepasse123',
+      confirmPassword: 'motdepasse123',
+    });
+    fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.form.controls.fullName.errors
+    ).toHaveProperty('meaningfulName');
+    expect(fixture.nativeElement.textContent).toContain(
+      'au moins 2 caractères'
+    );
+    http.expectNone(`${API_URL}/auth/register`);
+  });
+
+  it('shows a clear message when the API is unreachable', async () => {
+    const fixture = TestBed.createComponent(Register);
+    await fixture.whenStable();
+
+    fixture.componentInstance.form.patchValue({
+      fullName: 'Anas Khmiri',
+      email: 'anas@example.com',
+      password: 'motdepasse123',
+      confirmPassword: 'motdepasse123',
+    });
+    fixture.componentInstance.onSubmit();
+
+    http
+      .expectOne(`${API_URL}/auth/register`)
+      .error(new ProgressEvent('error'), {
+        status: 0,
+        statusText: 'Unknown Error',
+      });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.error()).toBe(
+      "L'API est injoignable. Vérifiez qu'elle est démarrée."
+    );
+    expect(fixture.componentInstance.loading()).toBe(false);
+  });
 });

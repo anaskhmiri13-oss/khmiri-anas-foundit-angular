@@ -31,7 +31,7 @@
             autocomplete="name"
           />
           @if (form.controls.fullName.invalid && form.controls.fullName.touched) {
-            <small>Le nom complet est obligatoire.</small>
+            <small>Saisissez un nom d'au moins 2 caractères.</small>
           }
         </label>
 
@@ -56,6 +56,9 @@
             placeholder="00 000 000 000"
             autocomplete="tel"
           />
+          @if (form.controls.phone.invalid && form.controls.phone.touched) {
+            <small>Le numéro ne doit pas dépasser 30 caractères.</small>
+          }
         </label>
 
         <label>

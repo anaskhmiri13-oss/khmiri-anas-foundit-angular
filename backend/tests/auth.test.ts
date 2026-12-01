@@ -1,5 +1,7 @@
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { config } from '../src/config.js';
 import { login, makeUser, newApp } from './helpers.js';
 
 describe('auth routes', () => {
@@ -71,5 +73,26 @@ describe('auth routes', () => {
       .post('/api/auth/login')
       .send({ email: 'member@example.com', password: 'password123' });
     expect(loginResponse.status).toBe(403);
+  });
+
+  it('rejects malformed and expired JWTs', async () => {
+    const { app } = newApp();
+
+    const malformed = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', 'Bearer not-a-jwt');
+    expect(malformed.status).toBe(401);
+    expect(malformed.body.error.message).toBe('Invalid or expired token');
+
+    const expired = jwt.sign(
+      { sub: 'user-id', role: 'MEMBER' },
+      config.jwtSecret,
+      { expiresIn: -60 }
+    );
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${expired}`);
+    expect(response.status).toBe(401);
+    expect(response.body.error.message).toBe('Invalid or expired token');
   });
 });
