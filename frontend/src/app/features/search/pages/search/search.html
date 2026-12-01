@@ -47,8 +47,8 @@
           (change)="updateCategory($event)"
         >
           <option value="ALL">Toutes les catégories</option>
-          @for (category of categories.slice(1); track category) {
-            <option [value]="category">{{ category }}</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
           }
         </select>
       </div>
@@ -68,21 +68,29 @@
   <div class="results-heading">
     <div>
       <h2>Annonces récentes</h2>
-      <p>
-        {{ filteredReports().length }}
-        résultat(s) trouvé(s)
-      </p>
+      <p>{{ total() }} résultat(s) trouvé(s)</p>
     </div>
   </div>
 
-  <!-- Reports grid -->
-  @if (filteredReports().length > 0) {
+  @if (error()) {
+    <div class="empty-state">
+      <span class="empty-state__icon">⚠️</span>
+      <h3>Recherche impossible</h3>
+      <p>{{ error() }}</p>
+    </div>
+  } @else if (loading()) {
+    <div class="empty-state">
+      <span class="empty-state__icon">⏳</span>
+      <h3>Chargement des annonces…</h3>
+    </div>
+  } @else if (reports().length > 0) {
 
     <div class="reports-grid">
 
-      @for (report of filteredReports(); track report.id) {
+      @for (report of reports(); track report.id) {
         <app-report-card
           [report]="report"
+          [categoryName]="categoryName(report.categoryId)"
           (detailsClick)="onReportDetails($event)"
         />
       }
@@ -91,7 +99,6 @@
 
   } @else {
 
-    <!-- Empty state -->
     <div class="empty-state">
       <span class="empty-state__icon">🔎</span>
       <h3>Aucune annonce trouvée</h3>

@@ -1,12 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { apiErrorMessage } from '../../../../core/api-error';
+import { CategoriesService } from '../../../../core/categories.service';
+import { ReportsService } from '../../../../core/reports.service';
 import { ReportCard } from '../../../../shared/components/report-card/report-card';
-import {
-  ALL_CATEGORIES,
-  MOCK_REPORTS,
-  REPORT_CATEGORIES,
-} from '../../../../shared/mocks/reports.mock';
+import { Report, ReportType } from '../../../../shared/models/report.model';
 
 @Component({
   selector: 'app-search',
@@ -16,77 +15,115 @@ import {
   styleUrl: './search.scss',
 })
 export class Search {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly reportsApi = inject(ReportsService);
+  private readonly categoriesApi = inject(CategoriesService);
 
-  protected readonly searchQuery = signal('');
-  protected readonly selectedType = signal<'ALL' | 'LOST' | 'FOUND'>('ALL');
-  protected readonly selectedCategory = signal('ALL');
+  readonly searchQuery = signal('');
+  readonly selectedType = signal<'ALL' | ReportType>('ALL');
+  readonly selectedCategory = signal('ALL');
 
-  protected readonly categories = ALL_CATEGORIES;
-  protected readonly reports = MOCK_REPORTS;
+  readonly categories = this.categoriesApi.categories;
+  readonly reports = signal<Report[]>([]);
+  readonly total = signal(0);
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+
+  private readonly categoryNames = computed(
+    () => new Map(this.categories().map((category) => [category.id, category.name]))
+  );
 
   constructor() {
-    this.route.queryParamMap
-      .pipe(takeUntilDestroyed())
-      .subscribe((params) => {
-        this.searchQuery.set(params.get('q') ?? '');
+    this.categoriesApi.load().pipe(takeUntilDestroyed()).subscribe({
+      error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+    });
 
-        const type = params.get('type');
-        this.selectedType.set(
-          type === 'LOST' || type === 'FOUND' ? type : 'ALL'
-        );
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
+      this.searchQuery.set(params.get('q') ?? '');
 
-        const category = params.get('category');
-        this.selectedCategory.set(
-          category && REPORT_CATEGORIES.includes(category) ? category : 'ALL'
-        );
+      const type = params.get('type');
+      this.selectedType.set(type === 'LOST' || type === 'FOUND' ? type : 'ALL');
+      this.selectedCategory.set(params.get('categoryId') ?? 'ALL');
+
+      this.loadReports();
+    });
+  }
+
+  categoryName(id: string): string {
+    return this.categoryNames().get(id) ?? 'Catégorie';
+  }
+
+  private loadReports(): void {
+    this.loading.set(true);
+    this.error.set(null);
+
+    const type = this.selectedType();
+    this.reportsApi
+      .list({
+        q: this.searchQuery().trim() || undefined,
+        type: type === 'ALL' ? undefined : type,
+        categoryId:
+          this.selectedCategory() === 'ALL' ? undefined : this.selectedCategory(),
+        pageSize: 50,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (page) => {
+          this.reports.set(page.items);
+          this.total.set(page.total);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.error.set(apiErrorMessage(error));
+          this.reports.set([]);
+          this.total.set(0);
+          this.loading.set(false);
+        },
       });
   }
 
-  protected readonly filteredReports = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const type = this.selectedType();
-    const category = this.selectedCategory();
-
-    return this.reports.filter((report) => {
-      const matchesQuery =
-        !query ||
-        report.title.toLowerCase().includes(query) ||
-        report.description.toLowerCase().includes(query) ||
-        report.location.toLowerCase().includes(query);
-
-      const matchesType = type === 'ALL' || report.type === type;
-
-      const matchesCategory =
-        category === 'ALL' || report.category === category;
-
-      return matchesQuery && matchesType && matchesCategory;
+  private applyFilters(): void {
+    // Refresh immediately, then keep the URL shareable/bookmarkable.
+    this.loadReports();
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: this.searchQuery().trim() || null,
+        type: this.selectedType() === 'ALL' ? null : this.selectedType(),
+        categoryId:
+          this.selectedCategory() === 'ALL' ? null : this.selectedCategory(),
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
-  });
+  }
 
-  protected onReportDetails(reportId: number): void {
+  onReportDetails(reportId: string): void {
     void this.router.navigate(['/reports', reportId]);
   }
 
-  protected updateSearchQuery(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.searchQuery.set(input.value);
+  updateSearchQuery(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+    this.applyFilters();
   }
 
-  protected updateType(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.selectedType.set(select.value as 'ALL' | 'LOST' | 'FOUND');
+  updateType(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.selectedType.set(value === 'LOST' || value === 'FOUND' ? value : 'ALL');
+    this.applyFilters();
   }
 
-  protected updateCategory(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.selectedCategory.set(select.value);
+  updateCategory(event: Event): void {
+    this.selectedCategory.set((event.target as HTMLSelectElement).value);
+    this.applyFilters();
   }
 
-  protected resetFilters(): void {
+  resetFilters(): void {
     this.searchQuery.set('');
     this.selectedType.set('ALL');
     this.selectedCategory.set('ALL');
+    this.applyFilters();
   }
 }

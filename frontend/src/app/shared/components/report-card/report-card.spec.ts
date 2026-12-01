@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MOCK_REPORTS } from '../../mocks/reports.mock';
+import { sampleReport } from '../../../../testing/api-testing';
 import { ReportCard } from './report-card';
 
 describe('ReportCard', () => {
@@ -9,24 +9,28 @@ describe('ReportCard', () => {
     }).compileComponents();
   });
 
-  it('renders the report information', async () => {
+  it('renders the API report information', async () => {
     const fixture = TestBed.createComponent(ReportCard);
-    fixture.componentRef.setInput('report', MOCK_REPORTS[0]);
+    fixture.componentRef.setInput('report', sampleReport());
+    fixture.componentRef.setInput('categoryName', 'Électronique');
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h3')?.textContent).toContain(
       'iPhone 14 Pro noir'
     );
-    expect(compiled.textContent).toContain('Tunis, El Manar');
+    expect(compiled.textContent).toContain('Électronique');
+    expect(compiled.textContent).toContain('Tunis, Tunisie, El Manar');
+    expect(compiled.textContent).toContain('28/11/2026');
   });
 
   it('emits the report id when the details button is clicked', async () => {
     const fixture = TestBed.createComponent(ReportCard);
-    fixture.componentRef.setInput('report', MOCK_REPORTS[0]);
+    const report = sampleReport({ id: 'report-123' });
+    fixture.componentRef.setInput('report', report);
     await fixture.whenStable();
 
-    const emitted: number[] = [];
+    const emitted: string[] = [];
     fixture.componentInstance.detailsClick.subscribe((id) => emitted.push(id));
 
     const button = (fixture.nativeElement as HTMLElement).querySelector(
@@ -34,6 +38,6 @@ describe('ReportCard', () => {
     ) as HTMLButtonElement;
     button.click();
 
-    expect(emitted).toEqual([1]);
+    expect(emitted).toEqual(['report-123']);
   });
 });

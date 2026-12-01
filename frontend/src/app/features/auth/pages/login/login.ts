@@ -1,6 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { apiErrorMessage } from '../../../../core/api-error';
+import { AuthService } from '../../../../core/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -11,8 +13,12 @@ import { RouterLink } from '@angular/router';
 })
 export class Login {
   private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly submitted = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly loading = signal(false);
 
   readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -25,6 +31,20 @@ export class Login {
       return;
     }
 
-    this.submitted.set(true);
+    this.loading.set(true);
+    this.error.set(null);
+
+    const value = this.form.getRawValue();
+    this.auth.login({ email: value.email.trim(), password: value.password }).subscribe({
+      next: () => {
+        this.submitted.set(true);
+        this.loading.set(false);
+        void this.router.navigate(['/']);
+      },
+      error: (error: unknown) => {
+        this.error.set(apiErrorMessage(error, 'Identifiants invalides.'));
+        this.loading.set(false);
+      },
+    });
   }
 }

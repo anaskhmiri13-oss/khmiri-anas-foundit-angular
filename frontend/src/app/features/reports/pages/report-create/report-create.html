@@ -11,10 +11,11 @@
   @if (submittedReport(); as report) {
     <div class="success-card">
       <span class="success-card__icon">✅</span>
-      <h2>Votre annonce est prête</h2>
+      <h2>Annonce envoyée en modération</h2>
       <p>
-        « {{ report.title }} » sera publiée dès que le backend sera connecté.
-        Les données saisies sont valides et prêtes à être envoyées à l'API.
+        « {{ report.title }} » est enregistrée avec le statut
+        {{ report.moderationStatus }}. Elle sera visible une fois approuvée par
+        un administrateur.
       </p>
       <div class="success-card__actions">
         <button type="button" (click)="reset()">Créer une autre annonce</button>
@@ -22,6 +23,10 @@
       </div>
     </div>
   } @else {
+    @if (error()) {
+      <div class="create-page__error">{{ error() }}</div>
+    }
+
     <form class="create-form" [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="create-form__row">
         <label>
@@ -34,13 +39,13 @@
 
         <label>
           <span>Catégorie</span>
-          <select formControlName="category">
+          <select formControlName="categoryId">
             <option value="">Choisir une catégorie</option>
-            @for (category of categories; track category) {
-              <option [value]="category">{{ category }}</option>
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
             }
           </select>
-          @if (form.controls.category.invalid && form.controls.category.touched) {
+          @if (form.controls.categoryId.invalid && form.controls.categoryId.touched) {
             <small>La catégorie est obligatoire.</small>
           }
         </label>
@@ -108,7 +113,9 @@
 
       <div class="create-form__actions">
         <a routerLink="/search">Annuler</a>
-        <button type="submit">Valider l'annonce</button>
+        <button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Envoi…' : 'Valider l’annonce' }}
+        </button>
       </div>
     </form>
   }

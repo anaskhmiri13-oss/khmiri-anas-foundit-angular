@@ -3,10 +3,22 @@
     ← Retour aux annonces
   </a>
 
-  @if (report(); as report) {
+  @if (error()) {
+    <div class="detail-empty">
+      <span>⚠️</span>
+      <h1>Annonce indisponible</h1>
+      <p>{{ error() }}</p>
+      <a routerLink="/search">Voir toutes les annonces</a>
+    </div>
+  } @else if (loading()) {
+    <div class="detail-empty">
+      <span>⏳</span>
+      <h1>Chargement…</h1>
+    </div>
+  } @else if (report(); as report) {
     <article class="detail-card">
       <div class="detail-card__visual">
-        <span class="detail-card__icon">{{ report.icon }}</span>
+        <span class="detail-card__icon">{{ icon(report.type) }}</span>
         <span
           class="detail-card__badge"
           [class.detail-card__badge--lost]="report.type === 'LOST'"
@@ -17,7 +29,9 @@
       </div>
 
       <div class="detail-card__body">
-        <span class="detail-card__eyebrow">{{ report.category }}</span>
+        <span class="detail-card__eyebrow">
+          {{ categoryName(report.categoryId) }}
+        </span>
         <h1>{{ report.title }}</h1>
         <p class="detail-card__description">{{ report.description }}</p>
 
@@ -28,18 +42,18 @@
           </div>
           <div>
             <dt>Lieu</dt>
-            <dd>{{ report.location }}</dd>
+            <dd>{{ location(report) }}</dd>
           </div>
           <div>
             <dt>Date</dt>
-            <dd>{{ report.date }}</dd>
+            <dd>{{ date(report.itemDate) }}</dd>
           </div>
         </dl>
 
         <div class="detail-card__notice">
-          Les demandes de mise en relation seront disponibles dès que le
-          backend sera connecté. Pour l'instant, vous pouvez explorer les
-          autres annonces de la communauté.
+          Cette annonce est publiée par un membre de la communauté et a été
+          vérifiée par notre équipe. Les demandes de mise en relation seront
+          disponibles prochainement.
         </div>
 
         <a class="detail-card__cta" routerLink="/search">

@@ -77,12 +77,31 @@
   }
 
   &__login,
-  &__register {
+  &__register,
+  &__logout {
     padding: 11px 18px;
     border-radius: 9px;
     font-size: 14px;
     font-weight: 700;
     transition: all 0.2s ease;
+  }
+
+  &__user {
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  &__logout {
+    color: var(--color-text);
+    background: var(--color-subtle-blue);
+    border: 0;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--color-primary);
+    }
   }
 
   &__login {
@@ -145,9 +164,14 @@
     }
 
     &__login,
-    &__register {
+    &__register,
+    &__logout {
       padding: 9px 11px;
       font-size: 12px;
+    }
+
+    &__user {
+      display: none;
     }
 
     &__brand-text {

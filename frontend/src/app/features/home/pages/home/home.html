@@ -32,8 +32,9 @@
           [(ngModel)]="selectedCategory"
           aria-label="Choisir une catégorie"
         >
-          @for (category of categories; track category) {
-            <option [value]="category">{{ category }}</option>
+          <option value="ALL">Toutes les catégories</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
           }
         </select>
 
@@ -78,14 +79,27 @@
       <a routerLink="/search">Voir toutes les annonces →</a>
     </div>
 
-    <div class="recent-grid">
-      @for (report of recentReports; track report.id) {
-        <app-report-card
-          [report]="report"
-          (detailsClick)="onReportDetails($event)"
-        />
-      }
-    </div>
+    @if (error()) {
+      <p class="recent-reports__message recent-reports__message--error">
+        {{ error() }}
+      </p>
+    } @else if (loading()) {
+      <p class="recent-reports__message">Chargement des annonces…</p>
+    } @else {
+      <div class="recent-grid">
+        @for (report of recentReports(); track report.id) {
+          <app-report-card
+            [report]="report"
+            [categoryName]="categoryName(report.categoryId)"
+            (detailsClick)="onReportDetails($event)"
+          />
+        } @empty {
+          <p class="recent-reports__message">
+            Aucune annonce publiée pour le moment.
+          </p>
+        }
+      </div>
+    }
   </section>
 
 </section>

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -8,6 +8,8 @@ import {
   Validators,
 } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { apiErrorMessage } from '../../../../core/api-error';
+import { AuthService } from '../../../../core/auth.service';
 
 export function passwordsMatch(control: AbstractControl): ValidationErrors | null {
   const password = control.get('password')?.value;
@@ -24,7 +26,11 @@ export function passwordsMatch(control: AbstractControl): ValidationErrors | nul
   styleUrl: '../../auth.scss',
 })
 export class Register {
+  private readonly auth = inject(AuthService);
+
   readonly submitted = signal<{ fullName: string; email: string } | null>(null);
+  readonly error = signal<string | null>(null);
+  readonly loading = signal(false);
 
   readonly form = new FormGroup(
     {
@@ -62,9 +68,25 @@ export class Register {
     }
 
     const value = this.form.getRawValue();
-    this.submitted.set({
-      fullName: value.fullName.trim(),
-      email: value.email,
-    });
+    this.loading.set(true);
+    this.error.set(null);
+
+    this.auth
+      .register({
+        fullName: value.fullName.trim(),
+        email: value.email,
+        password: value.password,
+        phone: value.phone.trim() || undefined,
+      })
+      .subscribe({
+        next: (user) => {
+          this.submitted.set({ fullName: user.fullName, email: user.email });
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.error.set(apiErrorMessage(error, "L'inscription a échoué."));
+          this.loading.set(false);
+        },
+      });
   }
 }

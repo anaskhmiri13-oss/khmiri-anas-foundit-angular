@@ -1,11 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { apiErrorMessage } from '../../../../core/api-error';
+import { CategoriesService } from '../../../../core/categories.service';
+import { ReportsService } from '../../../../core/reports.service';
 import { ReportCard } from '../../../../shared/components/report-card/report-card';
-import {
-  ALL_CATEGORIES,
-  MOCK_REPORTS,
-} from '../../../../shared/mocks/reports.mock';
+import { Report } from '../../../../shared/models/report.model';
 
 @Component({
   selector: 'app-home',
@@ -16,35 +17,51 @@ import {
 })
 export class Home {
   private readonly router = inject(Router);
+  private readonly reportsApi = inject(ReportsService);
+  private readonly categoriesApi = inject(CategoriesService);
 
   protected readonly statistics = [
-    {
-      value: '1 250+',
-      label: 'Objets retrouvés',
-      icon: '🎯',
-    },
-    {
-      value: '3 800+',
-      label: 'Annonces publiées',
-      icon: '📦',
-    },
-    {
-      value: '850+',
-      label: 'Membres actifs',
-      icon: '👥',
-    },
-    {
-      value: '92 %',
-      label: 'Taux de réussite',
-      icon: '✨',
-    },
+    { value: '1 250+', label: 'Objets retrouvés', icon: '🎯' },
+    { value: '3 800+', label: 'Annonces publiées', icon: '📦' },
+    { value: '850+', label: 'Membres actifs', icon: '👥' },
+    { value: '92 %', label: 'Taux de réussite', icon: '✨' },
   ];
 
-  protected readonly categories = ALL_CATEGORIES;
-  protected readonly recentReports = MOCK_REPORTS.slice(0, 3);
+  protected readonly categories = this.categoriesApi.categories;
+  protected readonly recentReports = signal<Report[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly error = signal<string | null>(null);
 
-  protected selectedCategory = 'Toutes les catégories';
+  protected readonly categoryNames = computed(
+    () => new Map(this.categories().map((category) => [category.id, category.name]))
+  );
+
+  protected selectedCategory = 'ALL';
   protected searchQuery = '';
+
+  constructor() {
+    this.categoriesApi.load().pipe(takeUntilDestroyed()).subscribe({
+      error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+    });
+
+    this.reportsApi
+      .list({ pageSize: 3 })
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (page) => {
+          this.recentReports.set(page.items);
+          this.loading.set(false);
+        },
+        error: (error: unknown) => {
+          this.error.set(apiErrorMessage(error));
+          this.loading.set(false);
+        },
+      });
+  }
+
+  protected categoryName(id: string): string {
+    return this.categoryNames().get(id) ?? 'Catégorie';
+  }
 
   protected onSearch(): void {
     const query = this.searchQuery.trim();
@@ -52,15 +69,12 @@ export class Home {
     void this.router.navigate(['/search'], {
       queryParams: {
         q: query || null,
-        category:
-          this.selectedCategory !== 'Toutes les catégories'
-            ? this.selectedCategory
-            : null,
+        categoryId: this.selectedCategory === 'ALL' ? null : this.selectedCategory,
       },
     });
   }
 
-  protected onReportDetails(reportId: number): void {
+  protected onReportDetails(reportId: string): void {
     void this.router.navigate(['/reports', reportId]);
   }
 }

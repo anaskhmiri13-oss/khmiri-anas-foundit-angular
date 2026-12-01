@@ -1,5 +1,10 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, input, output } from '@angular/core';
 import { Report } from '../../models/report.model';
+import {
+  reportDate,
+  reportIcon,
+  reportLocation,
+} from '../../utils/report-presentation';
 
 @Component({
   selector: 'app-report-card',
@@ -10,8 +15,13 @@ import { Report } from '../../models/report.model';
 })
 export class ReportCard {
   readonly report = input.required<Report>();
+  readonly categoryName = input<string>('');
 
-  readonly detailsClick = output<number>();
+  readonly detailsClick = output<string>();
+
+  protected readonly icon = computed(() => reportIcon(this.report().type));
+  protected readonly location = reportLocation;
+  protected readonly date = reportDate;
 
   protected onViewDetails(): void {
     this.detailsClick.emit(this.report().id);

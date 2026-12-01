@@ -24,8 +24,19 @@
     </nav>
 
     <div class="header__actions">
-      <a class="header__login" routerLink="/login">Connexion</a>
-      <a class="header__register" routerLink="/register">S'inscrire</a>
+      @if (isLoggedIn()) {
+        <span class="header__user">Bonjour, {{ user()?.fullName }}</span>
+        <button
+          class="header__logout"
+          type="button"
+          (click)="logout()"
+        >
+          Déconnexion
+        </button>
+      } @else {
+        <a class="header__login" routerLink="/login">Connexion</a>
+        <a class="header__register" routerLink="/register">S'inscrire</a>
+      }
     </div>
 
   </div>

@@ -9,13 +9,18 @@
     @if (submitted(); as account) {
       <div class="auth-notice">
         <span class="auth-notice__icon">🎉</span>
-        <strong>Inscription valide, {{ account.fullName }}.</strong>
+        <strong>Compte créé, {{ account.fullName }}.</strong>
         <p>
-          Le compte {{ account.email }} sera créé avec le rôle MEMBER dès que
-          l'API sera connectée. Le mot de passe n'est jamais stocké en clair.
+          Le compte {{ account.email }} a été enregistré avec le rôle MEMBER.
+          Connectez-vous pour publier votre première annonce.
         </p>
+        <a routerLink="/login">Se connecter</a>
       </div>
     } @else {
+      @if (error()) {
+        <div class="auth-form__error">{{ error() }}</div>
+      }
+
       <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
         <label>
           <span>Nom complet</span>
@@ -93,7 +98,9 @@
         }
 
         <div class="auth-form__actions">
-          <button type="submit">Créer mon compte →</button>
+          <button type="submit" [disabled]="loading()">
+            {{ loading() ? 'Création…' : 'Créer mon compte →' }}
+          </button>
         </div>
       </form>
     }
