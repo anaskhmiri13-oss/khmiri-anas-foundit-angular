@@ -46,9 +46,10 @@ foundit/
 
 Le cahier des charges FoundIt AI v1.2 reste la référence fonctionnelle validée.
 
-- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`.
+- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`. La recherche filtre par mot-clé, type, catégorie, pays et ville ; les annonces créées restent `PENDING` jusqu'à modération.
 - **Backend Express** : MVP opérationnel (authentification JWT, catégories, annonces avec modération) avec Prisma/PostgreSQL et tests sans base.
 - **Docker Compose** : services `db` (PostgreSQL) et `api` (Express) disponibles. Le frontend se lance pour l'instant avec `ng serve`, et le service IA reste à créer.
+- **Modération** : l'API expose `PATCH /reports/:id/moderation` pour les administrateurs, mais aucune interface d'administration n'est encore disponible.
 - **Pas encore implémenté** : demandes de mise en relation, signalements, administration avancée, matching sémantique et Swagger UI.
 
 ## Documentation

@@ -129,7 +129,7 @@ L'application Angular consomme ce contrat depuis `http://localhost:4200` :
 - Services : `frontend/src/app/core/auth.service.ts`, `categories.service.ts`, `reports.service.ts`.
 - JWT : stocké dans `sessionStorage` (`foundit.auth.token`) et ajouté par `auth.interceptor.ts` aux requêtes `/api/*`.
 - Session : `provideAppInitializer` attend `GET /auth/me` avant d'afficher l'interface ; un token invalide/expiré est alors supprimé. `authGuard` protège `/reports/create` et conserve la page demandée dans `returnUrl`.
-- Parcours couvert : inscription → connexion → publication (statut `PENDING`) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`.
+- Parcours couvert : inscription → connexion → publication (statut `PENDING`) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`. La recherche envoie `q`, `type`, `categoryId`, `country` et `city` à `GET /api/reports` et garde ces filtres dans l'URL.
 - Les mocks frontend ont été supprimés ; les tests Angular utilisent `HttpTestingController`.
 
 ```bash
@@ -144,6 +144,6 @@ npm run build -- --configuration production
 
 - Demandes de mise en relation (`/reports/:id/claims`, `/claims/sent`, `/claims/received`) et transitions de statut (RG14–RG23).
 - Signalements (`/reports/:id/flags`, RG24–RG28).
-- Administration complète (utilisateurs, statistiques, modération des signalements).
+- Interface d'administration : absente. Seul l'endpoint API `PATCH /reports/:id/moderation` permet aujourd'hui d'approuver ou rejeter une annonce (aucun écran admin dans Angular).
 - Suggestions IA via le service Python/FastAPI (`GET /reports/:id/matches`).
 - Swagger UI : le contrat est maintenu dans ce fichier pour l'instant.
