@@ -1,6 +1,7 @@
 @startuml
-title FoundIt AI — Modèle relationnel PostgreSQL
+title FoundIt — Modèle relationnel PostgreSQL
 hide circle
+left to right direction
 skinparam linetype ortho
 skinparam shadowing false
 skinparam defaultFontName Arial
@@ -14,7 +15,7 @@ skinparam note {
   BorderColor #B45309
 }
 
-entity "users" as users {
+entity "users\n(modèle actif)" as users {
   * id : UUID <<PK>>
   --
   full_name : VARCHAR(120)
@@ -28,7 +29,7 @@ entity "users" as users {
   updated_at : TIMESTAMPTZ
 }
 
-entity "categories" as categories {
+entity "categories\n(modèle actif)" as categories {
   * id : UUID <<PK>>
   --
   name : VARCHAR(80) <<UK>>
@@ -38,7 +39,7 @@ entity "categories" as categories {
   updated_at : TIMESTAMPTZ
 }
 
-entity "item_reports" as item_reports {
+entity "item_reports\n(modèle actif)" as item_reports {
   * id : UUID <<PK>>
   --
   title : VARCHAR(160)
@@ -58,7 +59,7 @@ entity "item_reports" as item_reports {
   deleted_at : TIMESTAMPTZ <<nullable>>
 }
 
-entity "claims" as claims {
+entity "claims\n(modèle hérité, non exposé par l'API)" as claims {
   * id : UUID <<PK>>
   --
   type : claim_type
@@ -73,7 +74,7 @@ entity "claims" as claims {
   updated_at : TIMESTAMPTZ
 }
 
-entity "content_flags" as content_flags {
+entity "content_flags\n(modèle hérité, non exposé par l'API)" as content_flags {
   * id : UUID <<PK>>
   --
   reporter_id : UUID <<FK>>
@@ -90,37 +91,41 @@ categories ||--o{ item_reports : "catégorie / category_id"
 users ||--o{ claims : "demandeur / claimant_id"
 item_reports ||--o{ claims : "annonce / item_report_id"
 users ||--o{ content_flags : "signaleur / reporter_id"
-item_reports ||--o{ content_flags : "annonce signalée / item_report_id"
+item_reports ||--o{ content_flags : "annonce / item_report_id"
 
-note right of claims
-  Contrainte spéciale :
-  un seul claim ACCEPTED actif
-  par item_report_id (index unique partiel).
-
-  COMPLETED exige les deux
-  dates de confirmation.
+note right of item_reports
+  Suppression logique via deleted_at.
+  Visibilité publique :
+  APPROVED, non RESOLVED et non supprimée.
+  Une création démarre PENDING / OPEN.
 end note
 
-note bottom of item_reports
-  Suppression logique via deleted_at.
-  Les images restent facultatives.
-  Seules les annonces APPROVED,
-  non RESOLVED et non supprimées
-  sont visibles publiquement.
+note right of claims
+  Table présente dans Prisma et la migration
+  SQL initiale, mais aucune route /api/claims
+  n'est enregistrée dans backend/src/app.ts.
+
+  L'index unique partiel claims_one_active_accepted_per_report_uk
+  limite à un Claim ACCEPTED par annonce.
+  Le modèle est hérité, hors parcours actif.
 end note
 
 note bottom of content_flags
-  Un signalement ne masque pas
-  automatiquement l'annonce.
-  La décision de modération
-  appartient à ADMIN.
+  Table présente dans Prisma et la migration
+  SQL initiale, mais aucun endpoint ContentFlag
+  n'est enregistré dans l'application Express.
+  Modèle hérité, hors parcours actif.
 end note
 
 note left of users
-  Les cinq tables sont persistées.
-  Les résultats IA, embeddings et scores
-  restent des DTO temporaires dans V1.2 :
-  aucune table de matching n'est créée.
+  Les cinq tables sont réellement définies
+  dans backend/prisma/schema.prisma et dans
+  la migration initiale.
+
+  Les trois tables du périmètre applicatif
+  actif sont users, categories et item_reports.
+  Claims et content_flags sont conservées
+  pour la fidélité au schéma physique.
 end note
 
 @enduml
