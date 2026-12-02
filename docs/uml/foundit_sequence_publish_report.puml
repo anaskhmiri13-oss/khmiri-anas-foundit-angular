@@ -1,63 +1,74 @@
 @startuml
-title FoundIt AI — Séquence de publication d'une annonce LOST / FOUND
+title FoundIt — Séquence de création d'un signalement LOST / FOUND
 autonumber
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 
-actor "Membre" as Member
+actor "Membre authentifié" as Member
 boundary "Interface Angular" as UI
-control "API Express\nReportController" as API
-control "Auth / ReportService" as Service
+control "Routeur Express\nPOST /api/reports" as API
+participant "requireAuth + Zod" as Validation
+participant "PrismaStore" as Store
 database "PostgreSQL" as DB
 
-Member -> UI : Ouvrir le formulaire de publication
-UI -> UI : Saisir titre, description, type,\ncatégorie, pays, ville et date
-Member -> UI : Soumettre l'annonce
-UI -> UI : Valider les champs côté client
+Member -> UI : Ouvrir le formulaire de création
+UI -> UI : Saisir titre, description, type,\ncatégorie, pays, ville, date et image facultative
+Member -> UI : Soumettre le formulaire
 UI -> API : POST /api/reports\nAuthorization: Bearer JWT
 activate API
-API -> Service : createReport(userId, dto)
-activate Service
-Service -> Service : Vérifier JWT, rôle MEMBER et compte actif
-
+API -> Validation : Vérifier Bearer JWT,\nrecharger le compte et vérifier ACTIVE
 alt Session absente ou invalide
-  Service --> API : UNAUTHENTICATED
+  Validation --> API : UNAUTHORIZED
   API --> UI : 401 Unauthorized
-  UI --> Member : Demander de se reconnecter
+  UI --> Member : Demander une connexion
 else Compte suspendu
-  Service --> API : ACCOUNT_SUSPENDED
+  Validation --> API : FORBIDDEN
   API --> UI : 403 Forbidden
   UI --> Member : Refuser la publication
-else Données invalides ou catégorie inactive/inconnue
-  Service --> API : ValidationError
-  API --> UI : 422 Unprocessable Entity
-  UI --> Member : Afficher les erreurs du formulaire
-else Données valides
-  Service -> DB : Vérifier category.is_active
-  activate DB
-  DB --> Service : Catégorie active
-  Service -> DB : INSERT item_reports\n(moderation_status=PENDING,\nresolution_status=OPEN)
-  DB --> Service : Annonce créée
-  deactivate DB
-  Service --> API : Report créé
-  API --> UI : 201 Created + annonce
-  UI --> Member : Afficher l'annonce en attente\nde modération
+else Session valide
+  API -> Validation : createSchema.parse(body)
+  alt Données invalides
+    Validation --> API : ZodError
+    API --> UI : 400 VALIDATION_ERROR
+    UI --> Member : Afficher les erreurs
+  else Données valides
+    API -> Store : findCategoryById(categoryId)
+    activate Store
+    Store -> DB : SELECT categories WHERE id = ?
+    DB --> Store : Catégorie ou aucun résultat
+    alt Catégorie absente ou inactive
+      Store --> API : Catégorie indisponible
+      API --> UI : 400 CATEGORY_UNAVAILABLE
+      UI --> Member : Demander une catégorie active
+    else Catégorie active
+      API -> API : Vérifier itemDate valide\net non future
+      alt Date invalide ou future
+        API --> UI : 400 Bad Request
+        UI --> Member : Corriger la date
+      else Date valide
+        API -> Store : createReport(data + userId JWT)
+        Store -> DB : INSERT item_reports
+        note right of DB
+          moderation_status = PENDING
+          resolution_status = OPEN
+          user_id provient du JWT validé
+        end note
+        DB --> Store : ItemReport créé
+        Store --> API : ReportRecord
+        API --> UI : 201 Created + report public
+        UI --> Member : Confirmer la création\net l'attente de modération
+      end
+    end
+    deactivate Store
+  end
 end
-deactivate Service
 deactivate API
 
-note over Service,DB
-  L'auteur est pris depuis le JWT vérifié,
-  jamais depuis un userId libre fourni par
-  le navigateur.
-  La nouvelle annonce n'est pas publique :
-  elle commence en PENDING.
-end note
-
-note over Member,UI
-  Le type est LOST ou FOUND.
-  Une image facultative peut être jointe,
-  mais FoundIt AI ne l'analyse pas.
+note over Member,DB
+  Les types autorisés sont LOST et FOUND.
+  L'image est une URL facultative.
+  Une annonce PENDING n'est pas visible
+  dans la recherche ni le détail publics.
 end note
 @enduml
