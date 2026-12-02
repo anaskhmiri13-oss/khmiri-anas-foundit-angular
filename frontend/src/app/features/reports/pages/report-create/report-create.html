@@ -1,7 +1,7 @@
 <section class="create-page">
   <div class="create-page__heading">
     <span class="create-page__eyebrow">COMMUNAUTÉ</span>
-    <h1>Publier une <span>annonce</span></h1>
+    <h1>{{ isEditing() ? 'Modifier une' : 'Publier une' }} <span>annonce</span></h1>
     <p>
       Décrivez l'objet perdu ou trouvé. Votre annonce sera vérifiée avant d'être
       visible par la communauté.
@@ -11,7 +11,7 @@
   @if (submittedReport(); as report) {
     <div class="success-card">
       <span class="success-card__icon">✅</span>
-      <h2>Annonce envoyée en modération</h2>
+      <h2>{{ isEditing() ? 'Annonce modifiée' : 'Annonce envoyée en modération' }}</h2>
       <p>
         « {{ report.title }} » est enregistrée avec le statut
         {{ report.moderationStatus }}. Elle n'apparaîtra pas immédiatement dans
@@ -19,7 +19,9 @@
         administrateur.
       </p>
       <div class="success-card__actions">
-        <button type="button" (click)="reset()">Créer une autre annonce</button>
+        @if (!isEditing()) {
+          <button type="button" (click)="reset()">Créer une autre annonce</button>
+        }
         <a routerLink="/search">Voir les annonces</a>
       </div>
     </div>
@@ -28,7 +30,10 @@
       <div class="create-page__error">{{ error() }}</div>
     }
 
-    <form class="create-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+    @if (loading()) {
+      <div class="create-page__error">Chargement de l'annonce…</div>
+    } @else if (canEdit()) {
+      <form class="create-form" [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="create-form__row">
         <label>
           <span>Type d'annonce</span>
@@ -115,9 +120,10 @@
       <div class="create-form__actions">
         <a routerLink="/search">Annuler</a>
         <button type="submit" [disabled]="saving()">
-          {{ saving() ? 'Envoi…' : 'Valider l’annonce' }}
+          {{ saving() ? 'Enregistrement…' : (isEditing() ? 'Enregistrer les modifications' : 'Valider l’annonce') }}
         </button>
       </div>
-    </form>
+      </form>
+    }
   }
 </section>

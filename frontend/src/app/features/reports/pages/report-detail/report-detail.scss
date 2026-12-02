@@ -89,6 +89,29 @@
   line-height: 1.7;
 }
 
+.detail-card__actions {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+
+  a,
+  button {
+    padding: 10px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--border-radius);
+    background: var(--color-surface);
+    color: var(--color-primary);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+}
+
 .detail-card__meta {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

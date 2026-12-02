@@ -2,9 +2,11 @@ export type ReportType = 'LOST' | 'FOUND';
 export type ModerationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type ResolutionStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
 
-/** Shape returned by GET /api/reports and POST /api/reports. */
+/** Report shape returned by the API; ownerId is included in detail responses. */
 export interface Report {
   id: string;
+  /** Present on the authenticated detail response for ownership checks. */
+  ownerId?: string;
   title: string;
   description: string;
   type: ReportType;
@@ -49,3 +51,5 @@ export interface CreateReportPayload {
   itemDate: string;
   imageUrl?: string;
 }
+
+export type UpdateReportPayload = Partial<CreateReportPayload>;

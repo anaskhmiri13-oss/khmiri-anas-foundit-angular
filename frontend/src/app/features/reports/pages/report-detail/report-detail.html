@@ -33,6 +33,17 @@
           {{ categoryName(report.categoryId) }}
         </span>
         <h1>{{ report.title }}</h1>
+        @if (canManage()) {
+          <div class="detail-card__actions">
+            <a [routerLink]="['/reports', report.id, 'edit']">Modifier</a>
+            <button type="button" [disabled]="deleting()" (click)="deleteReport()">
+              {{ deleting() ? 'Suppression…' : 'Supprimer' }}
+            </button>
+          </div>
+          @if (deleteError()) {
+            <p class="detail-card__error" role="alert">{{ deleteError() }}</p>
+          }
+        }
         <p class="detail-card__description">{{ report.description }}</p>
 
         <dl class="detail-card__meta">

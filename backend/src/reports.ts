@@ -155,7 +155,7 @@ export function reportsRouter(store: Store): Router {
       ) {
         throw notFound('Report not found');
       }
-      res.json({ report: publicReport(report) });
+      res.json({ report: { ...publicReport(report), ownerId: report.userId } });
     })
   );
 

@@ -1,8 +1,9 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../../core/api-error';
 import { CategoriesService } from '../../../../core/categories.service';
+import { AuthService } from '../../../../core/auth.service';
 import { ReportsService } from '../../../../core/reports.service';
 import { Report } from '../../../../shared/models/report.model';
 import {
@@ -23,10 +24,19 @@ export class ReportDetail {
   private readonly route = inject(ActivatedRoute);
   private readonly reportsApi = inject(ReportsService);
   private readonly categoriesApi = inject(CategoriesService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
 
   readonly report = signal<Report | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly deleting = signal(false);
+  readonly deleteError = signal<string | null>(null);
+  readonly canManage = computed(() => {
+    const report = this.report();
+    const user = this.auth.currentUser();
+    return Boolean(report && user && (report.ownerId === user.id || user.role === 'ADMIN'));
+  });
 
   protected readonly icon = reportIcon;
   protected readonly location = reportLocation;
@@ -44,6 +54,22 @@ export class ReportDetail {
 
   categoryName(id: string): string {
     return this.categoriesApi.nameFor(id);
+  }
+
+  deleteReport(): void {
+    const report = this.report();
+    if (!report || !this.canManage() || this.deleting()) return;
+    if (!window.confirm('Supprimer cette annonce ? Cette action est irréversible.')) return;
+
+    this.deleting.set(true);
+    this.deleteError.set(null);
+    this.reportsApi.delete(report.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => void this.router.navigate(['/search']),
+      error: (error: unknown) => {
+        this.deleteError.set(apiErrorMessage(error, 'La suppression a échoué.'));
+        this.deleting.set(false);
+      },
+    });
   }
 
   private load(id: string): void {

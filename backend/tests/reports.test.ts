@@ -134,6 +134,7 @@ describe('report routes', () => {
       `/api/reports/${pending.id}`
     );
     expect(visibleAfterApproval.status).toBe(200);
+    expect(visibleAfterApproval.body.report.ownerId).toBe(author.id);
 
     const filtered = await request(app).get('/api/reports?type=LOST&q=Ariana');
     expect(filtered.body.total).toBe(1);

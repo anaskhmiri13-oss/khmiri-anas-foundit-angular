@@ -7,7 +7,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { apiErrorMessage } from '../../../../core/api-error';
 import { AuthService } from '../../../../core/auth.service';
 import { CategoriesService } from '../../../../core/categories.service';
@@ -35,11 +35,16 @@ export class ReportCreate {
   private readonly reportsApi = inject(ReportsService);
   private readonly categoriesApi = inject(CategoriesService);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
 
   readonly categories = this.categoriesApi.categories;
   readonly submittedReport = signal<Report | null>(null);
   readonly error = signal<string | null>(null);
   readonly saving = signal(false);
+  readonly loading = signal(false);
+  readonly isEditing = signal(false);
+  readonly canEdit = signal(true);
+  private reportId: string | null = null;
 
   readonly form = this.fb.nonNullable.group({
     type: this.fb.nonNullable.control<'LOST' | 'FOUND'>('LOST', Validators.required),
@@ -53,8 +58,41 @@ export class ReportCreate {
   });
 
   constructor() {
+    this.reportId = this.route.snapshot.paramMap.get('id');
+    this.isEditing.set(Boolean(this.reportId));
     this.categoriesApi.load().pipe(takeUntilDestroyed()).subscribe({
       error: (error: unknown) => this.error.set(apiErrorMessage(error)),
+    });
+    if (this.reportId) this.loadReport(this.reportId);
+  }
+
+  private loadReport(id: string): void {
+    this.loading.set(true);
+    this.reportsApi.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (report) => {
+        const user = this.auth.currentUser();
+        if (report.ownerId !== user?.id && user?.role !== 'ADMIN') {
+          this.canEdit.set(false);
+          this.error.set('Vous ne pouvez pas modifier cette annonce.');
+          this.loading.set(false);
+          return;
+        }
+        this.form.patchValue({
+          type: report.type,
+          title: report.title,
+          description: report.description,
+          categoryId: report.categoryId,
+          country: report.country,
+          city: report.city,
+          locationDetail: report.locationDetails ?? '',
+          date: report.itemDate.slice(0, 10),
+        });
+        this.loading.set(false);
+      },
+      error: (error: unknown) => {
+        this.error.set(apiErrorMessage(error, 'Annonce introuvable.'));
+        this.loading.set(false);
+      },
     });
   }
 
@@ -72,28 +110,30 @@ export class ReportCreate {
     this.saving.set(true);
     this.error.set(null);
 
-    this.reportsApi
-      .create({
-        title: value.title.trim(),
-        description: value.description.trim(),
-        type: value.type,
-        categoryId: value.categoryId,
-        country: value.country.trim(),
-        city: value.city.trim(),
-        locationDetails: value.locationDetail.trim() || null,
-        itemDate: value.date,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (report) => {
-          this.submittedReport.set(report);
-          this.saving.set(false);
-        },
-        error: (error: unknown) => {
-          this.error.set(apiErrorMessage(error));
-          this.saving.set(false);
-        },
-      });
+    const payload = {
+      title: value.title.trim(),
+      description: value.description.trim(),
+      type: value.type,
+      categoryId: value.categoryId,
+      country: value.country.trim(),
+      city: value.city.trim(),
+      locationDetails: value.locationDetail.trim() || null,
+      itemDate: value.date,
+    };
+    const request = this.reportId
+      ? this.reportsApi.update(this.reportId, payload)
+      : this.reportsApi.create(payload);
+
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (report) => {
+        this.submittedReport.set(report);
+        this.saving.set(false);
+      },
+      error: (error: unknown) => {
+        this.error.set(apiErrorMessage(error));
+        this.saving.set(false);
+      },
+    });
   }
 
   reset(): void {

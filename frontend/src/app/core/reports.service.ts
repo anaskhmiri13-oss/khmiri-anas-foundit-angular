@@ -7,6 +7,7 @@ import {
   Report,
   ReportPage,
   ReportQuery,
+  UpdateReportPayload,
 } from '../shared/models/report.model';
 
 @Injectable({ providedIn: 'root' })
@@ -38,5 +39,15 @@ export class ReportsService {
     return this.http
       .post<{ report: Report }>(this.baseUrl, payload)
       .pipe(map((response) => response.report));
+  }
+
+  update(id: string, payload: UpdateReportPayload): Observable<Report> {
+    return this.http
+      .patch<{ report: Report }>(`${this.baseUrl}/${encodeURIComponent(id)}`, payload)
+      .pipe(map((response) => response.report));
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${encodeURIComponent(id)}`);
   }
 }
