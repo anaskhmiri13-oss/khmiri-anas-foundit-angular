@@ -1,82 +1,62 @@
 @startuml
-title FoundIt AI — Séquence de modération d'une annonce
+title FoundIt — Séquence de modification du statut de modération
 autonumber
 skinparam shadowing false
 skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 
 actor "Administrateur" as Admin
-boundary "Interface Angular Admin" as UI
-control "API Express\nAdminController" as API
-control "ModerationService" as Service
+boundary "Client HTTP\n(interface admin Angular absente)" as Client
+control "Routeur Express\n/api/reports/:id/moderation" as API
+participant "requireAuth + requireAdmin" as Auth
+participant "PrismaStore" as Store
 database "PostgreSQL" as DB
 
-Admin -> UI : Ouvrir la file de modération
-UI -> API : GET /api/admin/...\n(route indicative à préciser dans Swagger)
+Admin -> Client : Fournir l'identifiant du signalement\net le statut cible
+Client -> API : PATCH /api/reports/:id/moderation\n{ moderationStatus: PENDING | APPROVED | REJECTED }
 activate API
-API -> Service : getPendingReports(adminId)
-activate Service
-Service -> Service : Vérifier JWT et rôle ADMIN
-alt Rôle insuffisant ou session invalide
-  Service --> API : FORBIDDEN / UNAUTHENTICATED
-  API --> UI : 401 / 403
-  UI --> Admin : Refuser l'accès
+API -> Auth : Vérifier Bearer JWT,\ncompte actif et rôle ADMIN
+alt Session invalide ou compte suspendu
+  Auth --> API : 401 / 403
+  API --> Client : 401 Unauthorized / 403 Forbidden
+else Rôle différent de ADMIN
+  Auth --> API : FORBIDDEN
+  API --> Client : 403 Forbidden
 else Administrateur autorisé
-  Service -> DB : SELECT item_reports\nWHERE moderation_status=PENDING\nAND deleted_at IS NULL
-  activate DB
-  DB --> Service : Liste des annonces à examiner
-  deactivate DB
-  Service --> API : File de modération
-  API --> UI : 200 OK
-  UI --> Admin : Afficher les annonces en attente
+  API -> API : Valider moderationSchema
+  alt Statut invalide
+    API --> Client : 400 VALIDATION_ERROR
+  else Statut valide
+    API -> Store : findReportById(id)
+    activate Store
+    Store -> DB : SELECT item_reports WHERE id = ?
+    DB --> Store : Rapport ou aucun résultat
+    alt Rapport inexistant
+      Store --> API : null
+      API --> Client : 404 NOT_FOUND
+    else Rapport trouvé
+      API -> Store : updateReport(id, { moderationStatus })
+      Store -> DB : UPDATE item_reports\nSET moderation_status = ?
+      DB --> Store : Rapport mis à jour
+      Store --> API : ReportRecord
+      API --> Client : 200 OK + report public
+    end
+    deactivate Store
+  end
 end
-
-Admin -> UI : Examiner une annonce et choisir\nAPPROVE, REJECT ou REMOVE
-UI -> API : PATCH /api/admin/...\n(route indicative à préciser dans Swagger)
-API -> Service : moderateReport(adminId, reportId, action)
-Service -> DB : Charger l'annonce
-activate DB
-DB --> Service : ItemReport
-
-alt Annonce absente ou déjà supprimée
-  Service --> API : REPORT_NOT_FOUND
-  API --> UI : 404 Not Found
-  UI --> Admin : Afficher l'erreur
-else Action APPROVE
-  Service -> DB : UPDATE moderation_status=APPROVED
-  DB --> Service : Mise à jour
-  Service --> API : Annonce approuvée
-  API --> UI : 200 OK
-  UI --> Admin : Confirmer l'approbation
-else Action REJECT
-  Service -> DB : UPDATE moderation_status=REJECTED
-  DB --> Service : Mise à jour
-  Service --> API : Annonce rejetée
-  API --> UI : 200 OK
-  UI --> Admin : Confirmer le rejet
-else Action REMOVE
-  Service -> DB : UPDATE deleted_at=CURRENT_TIMESTAMP
-  DB --> Service : Suppression logique
-  Service --> API : Annonce retirée
-  API --> UI : 200 OK
-  UI --> Admin : Confirmer le retrait
-end
-deactivate DB
-deactivate Service
 deactivate API
 
-note over Service,DB
-  Une annonce nouvelle est PENDING.
-  Seules les annonces APPROVED sont visibles
-  publiquement si elles ne sont pas résolues
-  ni supprimées.
-  Le retrait administratif est ici modélisé
-  comme une suppression logique.
+note over Admin,Client
+  Cette route Express existe, mais le dépôt
+  ne contient pas d'écran Angular de file
+  de modération. L'identifiant du rapport
+  doit être connu par l'appelant.
 end note
 
-note over Admin,UI
-  Les suggestions FoundIt AI ne remplacent
-  jamais la modération : l'IA ne décide ni
-  d'approuver ni de rejeter une annonce.
+note over API,DB
+  La route ne liste pas les annonces PENDING
+  et ne réalise pas de suppression.
+  La visibilité publique est recalculée par
+  les règles de GET /api/reports et GET /:id.
 end note
 @enduml
