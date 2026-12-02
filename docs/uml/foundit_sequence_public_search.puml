@@ -1,5 +1,5 @@
 @startuml
-title FoundIt AI — Séquence de recherche et consultation publique
+title FoundIt — Séquence de recherche et consultation publique
 autonumber
 skinparam shadowing false
 skinparam sequenceMessageAlign center
@@ -7,52 +7,63 @@ skinparam responseMessageBelowArrow true
 
 actor "Visiteur ou membre" as User
 boundary "Interface Angular" as UI
-control "API Express\nReportController" as API
-control "ReportQueryService" as Service
+control "Routeur Express\n/api/reports" as API
+participant "PrismaStore" as Store
 database "PostgreSQL" as DB
 
 User -> UI : Saisir mots-clés et filtres
-UI -> API : GET /api/reports\n(query, type, category, country, city, date, page)
+UI -> API : GET /api/reports\n(q, type, categoryId, country, city,\npage, pageSize)
 activate API
-API -> Service : searchPublicReports(filters, pagination)
-activate Service
-Service -> DB : SELECT item_reports + category\nWHERE moderation_status=APPROVED\nAND resolution_status != RESOLVED\nAND deleted_at IS NULL
+API -> API : Construire ReportFilters\net borner page/pageSize
+API -> Store : listReports(filters)
+activate Store
+Store -> DB : SELECT item_reports\nWHERE moderationStatus=APPROVED\nAND resolutionStatus != RESOLVED\nAND deletedAt IS NULL
 activate DB
-DB -> DB : Appliquer filtres, tri et pagination
-DB --> Service : Résultats + total
+DB -> DB : Appliquer filtres disponibles\net trier createdAt DESC
+DB --> Store : Ensemble filtré
 deactivate DB
+Store --> API : Rapports filtrés
+API -> API : Calculer total puis appliquer slice\npour page et pageSize
+API --> UI : 200 OK + items, total,\npage, pageSize
 
-alt Au moins une annonce trouvée
-  Service --> API : Page de résultats publics
-  API --> UI : 200 OK + items + pagination
-  UI --> User : Afficher les cartes d'annonces
-  opt L'utilisateur ouvre une annonce
-    User -> UI : Sélectionner une annonce
+alt Résultats disponibles
+  UI --> User : Afficher les cartes de signalement
+  opt L'utilisateur ouvre un signalement
+    User -> UI : Sélectionner un signalement
     UI -> API : GET /api/reports/:id
-    API -> Service : getPublicReport(id)
-    Service -> DB : SELECT annonce approuvée\nnon résolue et non supprimée
-    DB --> Service : Détail public
-    Service --> API : Détail
-    API --> UI : 200 OK
-    UI --> User : Afficher les informations publiques
+    API -> Store : findReportById(id)
+    Store -> DB : SELECT item_reports WHERE id = ?
+    DB --> Store : Rapport ou aucun résultat
+    Store --> API : ReportRecord
+    alt Rapport approuvé, non résolu et non supprimé
+      API --> UI : 200 OK + report public + ownerId
+      UI --> User : Afficher le détail
+    else Rapport absent, non APPROVED,\nRESOLVED ou supprimé
+      API --> UI : 404 NOT_FOUND
+      UI --> User : Afficher que le signalement est indisponible
+    end
   end
 else Aucun résultat
-  Service --> API : Liste vide
-  API --> UI : 200 OK + items=[]
-  UI --> User : Afficher l'état « Aucun résultat »
+  UI --> User : Afficher « Aucun résultat »
 end
-deactivate Service
+deactivate Store
 deactivate API
 
-note over Service,DB
-  Les annonces PENDING, REJECTED,
-  RESOLVED ou supprimées ne sont pas
-  retournées dans la recherche publique.
+note over API,DB
+  Filtres réellement acceptés :
+  q (titre, description, ville, pays),
+  type, categoryId, country et city.
+  La recherche textuelle et les filtres
+  pays/ville sont insensibles à la casse.
+  L'ordre est createdAt DESC.
 end note
 
 note over UI,API
-  Les critères et la pagination sont traités
-  côté API ; le navigateur ne charge pas
-  toutes les annonces en une fois.
+  La pagination est calculée dans le handler
+  Express après le chargement de l'ensemble
+  filtré par Prisma ; elle n'est pas appliquée
+  dans la requête SQL actuelle.
+  Aucun filtre date ou tri utilisateur n'est
+  exposé par cet endpoint.
 end note
 @enduml
