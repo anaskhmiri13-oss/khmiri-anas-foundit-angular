@@ -53,6 +53,7 @@ else Catégorie présente
   API -> Store : updateCategory(id, changes)
   Store -> DB : UPDATE categories
   DB --> Store : Catégorie mise à jour
+  Store --> API : CategoryRecord
   API --> Client : 200 OK + category
 end
 deactivate API
@@ -67,16 +68,19 @@ Store -> DB : SELECT categories WHERE id = ?
 DB --> Store : Catégorie ou aucun résultat
 alt Catégorie absente
   API --> Client : 404 NOT_FOUND
-else Catégorie référencée par un signalement
+else Catégorie présente
   API -> Store : hasReportsForCategory(id)
   Store -> DB : SELECT COUNT(*) FROM item_reports\nWHERE category_id = ?
-  DB --> Store : count > 0
-  API --> Client : 400 CATEGORY_IN_USE
-else Catégorie non utilisée
-  API -> Store : deleteCategory(id)
-  Store -> DB : DELETE FROM categories WHERE id = ?
-  DB --> Store : Suppression effectuée
-  API --> Client : 204 No Content
+  DB --> Store : Nombre de signalements référents
+  alt Au moins un signalement utilise la catégorie
+    API --> Client : 400 CATEGORY_IN_USE
+  else Aucun signalement ne l'utilise
+    API -> Store : deleteCategory(id)
+    Store -> DB : DELETE FROM categories WHERE id = ?
+    DB --> Store : Suppression effectuée
+    Store --> API : Confirmation
+    API --> Client : 204 No Content
+  end
 end
 deactivate API
 
