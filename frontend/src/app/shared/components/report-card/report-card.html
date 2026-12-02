@@ -8,7 +8,7 @@
       [class.report-card__badge--lost]="report().type === 'LOST'"
       [class.report-card__badge--found]="report().type === 'FOUND'"
     >
-      {{ report().type === 'LOST' ? 'Objet perdu' : 'Objet trouvé' }}
+      {{ report().type | reportTypeLabel }}
     </span>
   </div>
 

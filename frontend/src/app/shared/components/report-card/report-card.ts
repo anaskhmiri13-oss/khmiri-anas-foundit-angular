@@ -1,5 +1,6 @@
 import { Component, computed, input, output } from '@angular/core';
 import { Report } from '../../models/report.model';
+import { ReportTypeLabelPipe } from '../../pipes/report-type-label.pipe';
 import {
   reportDate,
   reportIcon,
@@ -9,7 +10,7 @@ import {
 @Component({
   selector: 'app-report-card',
   standalone: true,
-  imports: [],
+  imports: [ReportTypeLabelPipe],
   templateUrl: './report-card.html',
   styleUrl: './report-card.scss',
 })
