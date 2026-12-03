@@ -1,5 +1,6 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { clearToken, writeToken } from '../../../../core/token-storage';
 import {
@@ -9,7 +10,32 @@ import {
   provideApiTesting,
   sampleReport,
 } from '../../../../../testing/api-testing';
-import { ReportCreate } from './report-create';
+import { ReportCreate, notFutureDate } from './report-create';
+
+function localDate(offsetDays = 0): string {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return [year, month, day].join('-');
+}
+
+describe('notFutureDate', () => {
+  it('accepts today in the local calendar', () => {
+    expect(notFutureDate(new FormControl(localDate()))).toBeNull();
+  });
+
+  it('accepts yesterday in the local calendar', () => {
+    expect(notFutureDate(new FormControl(localDate(-1)))).toBeNull();
+  });
+
+  it('rejects tomorrow in the local calendar', () => {
+    expect(notFutureDate(new FormControl(localDate(1)))).toEqual({
+      notFutureDate: true,
+    });
+  });
+});
 
 describe('ReportCreate', () => {
   let http: HttpTestingController;
@@ -76,7 +102,23 @@ describe('ReportCreate', () => {
     expect(fixture.componentInstance.submittedReport()).toBeNull();
   });
 
-  it('posts a valid report and shows the pending confirmation', async () => {
+  it('omits empty optional location details from the request', async () => {
+    const fixture = createFixture();
+    await fixture.whenStable();
+    validForm(fixture);
+    fixture.componentInstance.form.controls.locationDetail.setValue('   ');
+
+    fixture.componentInstance.onSubmit();
+
+    const request = http.expectOne(`${API_URL}/reports`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).not.toHaveProperty('locationDetails');
+    request.flush({
+      report: sampleReport({ moderationStatus: 'APPROVED' }),
+    });
+  });
+
+  it('posts a valid report and confirms publication', async () => {
     const fixture = createFixture();
     await fixture.whenStable();
     validForm(fixture);
@@ -95,17 +137,17 @@ describe('ReportCreate', () => {
       locationDetails: 'El Manar',
     });
     request.flush({
-      report: sampleReport({ moderationStatus: 'PENDING' }),
+      report: sampleReport({ moderationStatus: 'APPROVED' }),
     });
     fixture.detectChanges();
 
     const report = fixture.componentInstance.submittedReport();
-    expect(report?.moderationStatus).toBe('PENDING');
+    expect(report?.moderationStatus).toBe('APPROVED');
     expect(fixture.nativeElement.textContent).toContain(
-      'Annonce envoyée en modération'
+      'Annonce publiée'
     );
     expect(fixture.nativeElement.textContent).toContain(
-      'n\'apparaîtra pas immédiatement'
+      'visible immédiatement'
     );
   });
 
@@ -138,7 +180,7 @@ describe('ReportCreate', () => {
       report: sampleReport({
         type: 'LOST',
         title: 'Portefeuille perdu',
-        moderationStatus: 'PENDING',
+        moderationStatus: 'APPROVED',
       }),
     });
 

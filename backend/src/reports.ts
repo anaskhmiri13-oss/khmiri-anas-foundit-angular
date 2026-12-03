@@ -23,18 +23,6 @@ const moderationSchema = z.object({
   moderationStatus: z.enum(['PENDING', 'APPROVED', 'REJECTED']),
 });
 
-const MAIN_FIELDS = [
-  'title',
-  'description',
-  'type',
-  'country',
-  'city',
-  'locationDetails',
-  'itemDate',
-  'imageUrl',
-  'categoryId',
-] as const;
-
 function parseItemDate(value: string): Date {
   const date = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) {
@@ -117,8 +105,8 @@ export function reportsRouter(store: Store): Router {
         imageUrl: data.imageUrl ?? null,
         userId: auth.userId,
         categoryId: data.categoryId,
-        // RG09: every new report starts pending; RG10: only approved reports are public.
-        moderationStatus: 'PENDING',
+        // New reports are immediately public through the approved-only list and detail routes.
+        moderationStatus: 'APPROVED',
         resolutionStatus: 'OPEN',
       });
 
@@ -180,14 +168,6 @@ export function reportsRouter(store: Store): Router {
         ...data,
         itemDate: data.itemDate ? parseItemDate(data.itemDate) : undefined,
       };
-
-      // RG11: editing main information of an approved report sends it back to moderation.
-      const changesMainField = MAIN_FIELDS.some(
-        (field) => data[field] !== undefined
-      );
-      if (changesMainField && report.moderationStatus === 'APPROVED') {
-        changes.moderationStatus = 'PENDING';
-      }
 
       res.json({ report: publicReport(await store.updateReport(report.id, changes)) });
     })

@@ -18,8 +18,14 @@ export function notFutureDate(control: AbstractControl): ValidationErrors | null
   const value = control.value as string;
   if (!value) return null;
 
-  const selected = new Date(`${value}T23:59:59`);
-  return selected.getTime() > Date.now() ? { notFutureDate: true } : null;
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('-');
+
+  return value > today ? { notFutureDate: true } : null;
 }
 
 @Component({
@@ -110,6 +116,8 @@ export class ReportCreate {
     this.saving.set(true);
     this.error.set(null);
 
+    const locationDetails = value.locationDetail.trim();
+
     const payload = {
       title: value.title.trim(),
       description: value.description.trim(),
@@ -117,7 +125,7 @@ export class ReportCreate {
       categoryId: value.categoryId,
       country: value.country.trim(),
       city: value.city.trim(),
-      locationDetails: value.locationDetail.trim() || null,
+      ...(locationDetails ? { locationDetails } : {}),
       itemDate: value.date,
     };
     const request = this.reportId

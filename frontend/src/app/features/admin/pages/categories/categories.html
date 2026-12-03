@@ -1,0 +1,62 @@
+<section class="admin-page">
+  <header class="admin-page__heading">
+    <p class="admin-page__eyebrow">ADMINISTRATION</p>
+    <h1>Gestion des catégories</h1>
+    <p>Créez et gérez les catégories proposées pour les annonces.</p>
+  </header>
+
+  @if (errorMessage()) { <p class="feedback feedback--error" role="alert">{{ errorMessage() }}</p> }
+  @if (successMessage()) { <p class="feedback feedback--success" role="status">{{ successMessage() }}</p> }
+
+  <div class="admin-grid">
+    <section class="panel category-form-panel" aria-labelledby="form-title">
+      <h2 id="form-title">{{ editingId() ? 'Modifier la catégorie' : 'Ajouter une catégorie' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <label for="category-name">Nom</label>
+        <input id="category-name" formControlName="name" maxlength="80" autocomplete="off" />
+        @if (form.controls.name.touched && form.controls.name.errors) {
+          <small class="field-error">
+            @if (form.controls.name.hasError('required')) { Le nom est obligatoire. }
+            @else if (form.controls.name.hasError('minlength')) { Saisissez au moins 2 caractères. }
+            @else if (form.controls.name.hasError('maxlength')) { 80 caractères maximum. }
+          </small>
+        }
+        <label for="category-description">Description <span>(facultative)</span></label>
+        <textarea id="category-description" rows="4" formControlName="description" maxlength="500"></textarea>
+        @if (form.controls.description.touched && form.controls.description.hasError('maxlength')) { <small class="field-error">500 caractères maximum.</small> }
+        <div class="form-actions">
+          @if (editingId()) { <button type="button" class="button button--secondary" (click)="cancelEdit()" [disabled]="saving()">Annuler</button> }
+          <button type="submit" class="button" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : editingId() ? 'Enregistrer' : 'Ajouter' }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel category-list-panel" aria-labelledby="categories-title">
+      <div class="list-heading">
+        <div><h2 id="categories-title">Catégories</h2><p>{{ categories().length }} catégorie(s) chargée(s)</p></div>
+        <button type="button" class="button button--secondary" (click)="startCreate()">Nouvelle catégorie</button>
+      </div>
+      @if (loading()) {
+        <p class="empty-state" role="status">Chargement des catégories…</p>
+      } @else if (categories().length === 0) {
+        <p class="empty-state">Aucune catégorie à afficher.</p>
+      } @else {
+        <div class="table-wrap"><table>
+          <thead><tr><th>Nom</th><th>Description</th><th>Statut</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>@for (category of categories(); track category.id) {
+            <tr>
+              <td data-label="Nom"><strong>{{ category.name }}</strong></td>
+              <td data-label="Description">{{ category.description || '—' }}</td>
+              <td data-label="Statut"><span class="status" [class.status--active]="category.isActive">{{ category.isActive ? 'Active' : 'Inactive' }}</span></td>
+              <td class="row-actions">
+                <button type="button" class="text-button" (click)="edit(category)" [disabled]="saving() || deletingId() !== null">Modifier</button>
+                <button type="button" class="text-button" (click)="toggleActive(category)" [disabled]="saving() || deletingId() !== null">{{ category.isActive ? 'Désactiver' : 'Activer' }}</button>
+                <button type="button" class="text-button text-button--danger" (click)="remove(category)" [disabled]="saving() || deletingId() !== null">{{ deletingId() === category.id ? 'Suppression…' : 'Supprimer' }}</button>
+              </td>
+            </tr>
+          }</tbody>
+        </table></div>
+      }
+    </section>
+  </div>
+</section>

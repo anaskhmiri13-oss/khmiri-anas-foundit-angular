@@ -15,6 +15,7 @@ export class Header {
 
   protected readonly user = this.auth.currentUser;
   protected readonly isLoggedIn = this.auth.isLoggedIn;
+  protected readonly isAdmin = () => this.user()?.role === 'ADMIN';
 
   logout(): void {
     this.auth.logout().subscribe({

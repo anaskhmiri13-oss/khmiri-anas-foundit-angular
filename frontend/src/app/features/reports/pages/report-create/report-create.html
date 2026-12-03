@@ -11,13 +11,16 @@
   @if (submittedReport(); as report) {
     <div class="success-card">
       <span class="success-card__icon">✅</span>
-      <h2>{{ isEditing() ? 'Annonce modifiée' : 'Annonce envoyée en modération' }}</h2>
-      <p>
-        « {{ report.title }} » est enregistrée avec le statut
-        {{ report.moderationStatus }}. Elle n'apparaîtra pas immédiatement dans
-        la recherche publique : elle sera visible une fois approuvée par un
-        administrateur.
-      </p>
+      <h2>{{ isEditing() ? 'Annonce modifiée' : 'Annonce publiée' }}</h2>
+      @if (report.moderationStatus === 'APPROVED') {
+        <p>
+          « {{ report.title }} » est enregistrée avec le statut APPROVED et visible immédiatement dans la recherche publique.
+        </p>
+      } @else {
+        <p>
+          « {{ report.title }} » est enregistrée avec le statut {{ report.moderationStatus }} et n'est pas actuellement visible dans la recherche publique.
+        </p>
+      }
       <div class="success-card__actions">
         @if (!isEditing()) {
           <button type="button" (click)="reset()">Créer une autre annonce</button>

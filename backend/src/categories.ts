@@ -24,6 +24,15 @@ export function categoriesRouter(store: Store): Router {
     })
   );
 
+  router.get(
+    '/admin',
+    requireAuth(store),
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      res.json({ items: await store.listCategories(true) });
+    })
+  );
+
   router.post(
     '/',
     requireAuth(store),

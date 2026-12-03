@@ -21,6 +21,11 @@
       <a routerLink="/reports/create" routerLinkActive="active">
         Publier une annonce
       </a>
+      @if (isAdmin()) {
+        <a routerLink="/admin/categories" routerLinkActive="active">
+          Administration
+        </a>
+      }
     </nav>
 
     <div class="header__actions">

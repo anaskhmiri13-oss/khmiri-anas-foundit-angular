@@ -46,11 +46,11 @@ foundit/
 
 Le cahier des charges FoundIt AI v1.2 reste la référence fonctionnelle validée.
 
-- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`. La recherche filtre par mot-clé, type, catégorie, pays et ville ; les annonces créées restent `PENDING` jusqu'à modération.
+- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`. La recherche filtre par mot-clé, type, catégorie, pays et ville ; les nouvelles annonces sont publiées immédiatement avec le statut `APPROVED`.
 - **Backend Express** : MVP opérationnel (authentification JWT, catégories, annonces avec modération) avec Prisma/PostgreSQL et tests sans base.
-- **Docker Compose** : services `db` (PostgreSQL) et `api` (Express) disponibles. Le frontend se lance pour l'instant avec `ng serve`, et le service IA reste à créer.
+- **Docker Compose** : stack PostgreSQL, API Express et frontend Angular servi par Nginx (`docker compose up --build`).
 - **Modération** : l'API expose `PATCH /reports/:id/moderation` pour les administrateurs, mais aucune interface d'administration n'est encore disponible.
-- **Pas encore implémenté** : demandes de mise en relation, signalements, administration avancée, matching sémantique et Swagger UI.
+- **Pas encore implémenté** : demandes de mise en relation, signalements, administration avancée, matching sémantique.
 
 ## Documentation
 
@@ -67,15 +67,34 @@ Le cahier des charges FoundIt AI v1.2 reste la référence fonctionnelle validé
 - [DDL PostgreSQL](docs/database/foundit_postgresql_schema.sql)
 - [Mapping Prisma proposé](docs/database/foundit_prisma_schema.prisma)
 - [Contrat API du MVP](docs/api/foundit-api.md)
+- Frontend : `http://localhost:8080`
+- API via Nginx : `http://localhost:8080/api`
+- Swagger UI : `http://localhost:8080/api-docs`
+- OpenAPI JSON : `http://localhost:8080/api-docs.json` (routes protégées par Bearer JWT).
 - `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
 - `docs/database/` : conception PostgreSQL et mapping Prisma.
 
+## Démarrage Docker complet
+
+Si `.env` n'existe pas, créez-le depuis `.env.example` sans écraser un fichier existant, puis remplacez `POSTGRES_PASSWORD` et `JWT_SECRET` par des valeurs locales robustes. Depuis la racine du dépôt :
+
+```powershell
+docker compose up --build
+```
+
+Le service ponctuel `migrate` applique les migrations avec `prisma migrate deploy` avant le démarrage de l'API. Pour arrêter les conteneurs sans supprimer le volume PostgreSQL :
+
+```powershell
+docker compose down
+````
+
+
 ## Configuration locale
 
-1. Copier `.env.example` vers `.env` à la racine, puis renseigner `POSTGRES_PASSWORD` et `JWT_SECRET`.
-2. Démarrer la base et l'API : `docker compose up -d db api`.
-3. Appliquer les migrations et les données de démonstration depuis `backend/` : `npm install`, `npm run db:migrate`, `npm run db:seed`.
+1. Si `.env` n'existe pas, le créer depuis `.env.example` sans écraser un fichier existant, puis renseigner `POSTGRES_PASSWORD` et `JWT_SECRET`.
+2. Démarrer toute la stack : `docker compose up --build` (PostgreSQL, migrations Prisma, API et frontend Nginx).
+3. Charger les données de démonstration si nécessaire : `docker compose exec api npm run db:seed`. Les migrations sont appliquées par le service `migrate` au démarrage.
 4. Lancer le frontend depuis `frontend/` : `npm install`, `npm start` (http://localhost:4200). En développement, l'URL de l'API est définie dans `frontend/src/environments/environment.ts`.
 5. Ne jamais committer `.env`, des mots de passe, des jetons ou des clés secrètes.
 

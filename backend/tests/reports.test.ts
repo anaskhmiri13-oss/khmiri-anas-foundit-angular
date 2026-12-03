@@ -32,7 +32,7 @@ describe('report routes', () => {
     expect(response.body.items[0]).not.toHaveProperty('userId');
   });
 
-  it('creates a pending report for an authenticated member', async () => {
+  it('creates an immediately public report for an authenticated member', async () => {
     const { app, store } = newApp();
     const category = await makeCategory(store);
     const author = await makeUser(store);
@@ -49,11 +49,25 @@ describe('report routes', () => {
       .send(reportPayload(category.id));
 
     expect(response.status).toBe(201);
-    expect(response.body.report.moderationStatus).toBe('PENDING');
+    expect(response.body.report.moderationStatus).toBe('APPROVED');
     expect(response.body.report.resolutionStatus).toBe('OPEN');
     expect((await store.findReportById(response.body.report.id))?.userId).toBe(
       author.id
     );
+
+    const publicList = await request(app).get('/api/reports');
+    expect(publicList.status).toBe(200);
+    expect(publicList.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: response.body.report.id }),
+      ])
+    );
+
+    const detail = await request(app).get(
+      `/api/reports/${response.body.report.id}`
+    );
+    expect(detail.status).toBe(200);
+    expect(detail.body.report.ownerId).toBe(author.id);
   });
 
   it('rejects an unknown category and a future date', async () => {
@@ -96,7 +110,13 @@ describe('report routes', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ title: 'Titre modifié par le propriétaire' });
     expect(updated.status).toBe(200);
-    expect(updated.body.report.moderationStatus).toBe('PENDING');
+    expect(updated.body.report.moderationStatus).toBe('APPROVED');
+
+    const stillPublic = await request(app).get('/api/reports');
+    expect(stillPublic.body.items).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: report.id })])
+    );
+    expect((await request(app).get(`/api/reports/${report.id}`)).status).toBe(200);
 
     const removed = await request(app)
       .delete(`/api/reports/${report.id}`)

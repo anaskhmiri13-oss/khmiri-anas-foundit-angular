@@ -3,7 +3,7 @@
 Base URL : `http://localhost:3000/api`  
 Stack : Express 5 + TypeScript + Prisma 7 + PostgreSQL 16.  
 CORS : définir `CORS_ORIGIN` (par défaut `http://localhost:4200` dans le compose) pour autoriser le frontend Angular en développement.  
-Ce document décrit le **premier jalon backend** : authentification, catégories, annonces. Les demandes, signalements, modération avancée et matching IA sont documentés dans le cahier des charges mais pas encore exposés.
+Ce document décrit les routes actuellement enregistrées dans le backend : santé, authentification, catégories, signalements et modération des signalements.
 
 ## Réponse d'erreur
 
@@ -14,6 +14,16 @@ Toutes les erreurs ont la forme :
 ```
 
 Les erreurs de validation (Zod) ajoutent `issues: [{ path, message }]` et utilisent le code `VALIDATION_ERROR`.
+
+## Health check
+
+`GET /api/health` est public et renvoie HTTP 200 avec `{ "status": "ok", "service": "foundit-api" }`. Cette route confirme que l'API répond, sans vérifier la connexion à PostgreSQL.
+
+## Documentation interactive
+
+- Swagger UI : `http://localhost:3000/api-docs` (ou `/api-docs` derrière un proxy de même origine).
+- Spécification OpenAPI JSON : `http://localhost:3000/api-docs.json`.
+- Dans Swagger UI, choisir l'authentification **Bearer JWT** et saisir le token renvoyé par `POST /api/auth/login`.
 
 ## Authentification
 
@@ -53,11 +63,14 @@ Réponse `200` : `{ "token": "...", "user": { ... } }`. Identifiants invalides :
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
 | GET | `/categories` | Public | Catégories actives, triées par nom |
+| GET | `/categories/admin` | ADMIN | Liste toutes les catégories, actives et inactives (`200`, `401`, `403`) |
 | POST | `/categories` | ADMIN | Crée une catégorie active |
 | PATCH | `/categories/:id` | ADMIN | Modifie nom, description ou `isActive` |
-| DELETE | `/categories/:id` | ADMIN | Suppression refusée si des annonces l'utilisent (`409 CATEGORY_IN_USE`) |
+| DELETE | `/categories/:id` | ADMIN | Suppression refusée si des annonces l'utilisent (`400 CATEGORY_IN_USE`) |
 
 `POST` accepte `{ "name": "Livres", "description": "..." }`.
+
+`GET /categories/admin` exige `Authorization: Bearer <token>` avec un compte `ADMIN`. Un visiteur anonyme reçoit `401`, un membre non administrateur reçoit `403`.
 
 ## Annonces (`ItemReport`)
 
@@ -65,8 +78,8 @@ Réponse `200` : `{ "token": "...", "user": { ... } }`. Identifiants invalides :
 |---|---|---|---|
 | GET | `/reports` | Public | Annonces `APPROVED`, non supprimées et non résolues, filtrables et paginées |
 | GET | `/reports/:id` | Public | Détail d'une annonce approuvée, non supprimée et non résolue |
-| POST | `/reports` | Membre | Crée une annonce `PENDING` / `OPEN` (RG09) |
-| PATCH | `/reports/:id` | Auteur ou ADMIN | Modifie l'annonce ; repasse en `PENDING` si champ principal modifié (RG11) |
+| POST | `/reports` | Membre | Publie immédiatement une annonce `APPROVED` / `OPEN` |
+| PATCH | `/reports/:id` | Auteur ou ADMIN | Modifie l'annonce ; un signalement `APPROVED` reste approuvé après modification |
 | DELETE | `/reports/:id` | Auteur ou ADMIN | Suppression logique via `deletedAt` (RG13) |
 | PATCH | `/reports/:id/moderation` | ADMIN | Fixe `moderationStatus` à `PENDING`, `APPROVED` ou `REJECTED` (RG12) |
 
@@ -113,9 +126,11 @@ cp backend/.env.example backend/.env
 docker compose up -d db
 cd backend
 npm install                   # génère le client Prisma via postinstall
-npm run db:migrate            # applique docs/database/foundit_postgresql_schema.sql
+npm run db:migrate            # applique les migrations Prisma de backend/prisma/migrations
 npm run db:seed               # catégories + comptes de démonstration
 npm run dev                   # http://localhost:3000/api/health
+# Swagger UI : http://localhost:3000/api-docs
+# OpenAPI JSON : http://localhost:3000/api-docs.json
 npm test                      # tests sans base de données (store en mémoire)
 ```
 
@@ -129,7 +144,7 @@ L'application Angular consomme ce contrat depuis `http://localhost:4200` :
 - Services : `frontend/src/app/core/auth.service.ts`, `categories.service.ts`, `reports.service.ts`.
 - JWT : stocké dans `sessionStorage` (`foundit.auth.token`) et ajouté par `auth.interceptor.ts` aux requêtes `/api/*`.
 - Session : `provideAppInitializer` attend `GET /auth/me` avant d'afficher l'interface ; un token invalide/expiré est alors supprimé. `authGuard` protège `/reports/create` et conserve la page demandée dans `returnUrl`.
-- Parcours couvert : inscription → connexion → publication (statut `PENDING`) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`. La recherche envoie `q`, `type`, `categoryId`, `country` et `city` à `GET /api/reports` et garde ces filtres dans l'URL.
+- Parcours couvert : inscription → connexion → publication (`APPROVED`, visible immédiatement) → recherche → détail. Les catégories du formulaire et des filtres viennent de `GET /api/categories`. La recherche envoie `q`, `type`, `categoryId`, `country` et `city` à `GET /api/reports` et garde ces filtres dans l'URL.
 - Les mocks frontend ont été supprimés ; les tests Angular utilisent `HttpTestingController`.
 
 ```bash
@@ -146,4 +161,3 @@ npm run build -- --configuration production
 - Signalements (`/reports/:id/flags`, RG24–RG28).
 - Interface d'administration : absente. Seul l'endpoint API `PATCH /reports/:id/moderation` permet aujourd'hui d'approuver ou rejeter une annonce (aucun écran admin dans Angular).
 - Suggestions IA via le service Python/FastAPI (`GET /reports/:id/matches`).
-- Swagger UI : le contrat est maintenu dans ce fichier pour l'instant.
