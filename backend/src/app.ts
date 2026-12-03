@@ -1,4 +1,6 @@
 import express, { type Express } from 'express';
+import swaggerUi from 'swagger-ui-express';
+import { openApiSpec } from './openapi.js';
 import { authRouter } from './auth.js';
 import { categoriesRouter } from './categories.js';
 import { errorHandler } from './errors.js';
@@ -33,6 +35,9 @@ export function createApp(store: Store): Express {
   app.use('/api/auth', authRouter(store));
   app.use('/api/categories', categoriesRouter(store));
   app.use('/api/reports', reportsRouter(store));
+
+  app.get('/api-docs.json', (_req, res) => res.json(openApiSpec));
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
 
   app.use((_req, res) => {
     res.status(404).json({
