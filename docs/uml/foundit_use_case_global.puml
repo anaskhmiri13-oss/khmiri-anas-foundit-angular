@@ -1,5 +1,5 @@
 @startuml
-title FoundIt AI — Diagramme global de cas d'utilisation
+title FoundIt — Diagramme global de cas d'utilisation
 left to right direction
 
 skinparam shadowing false
@@ -7,8 +7,8 @@ skinparam packageStyle rectangle
 skinparam linetype ortho
 skinparam defaultFontName Arial
 skinparam defaultTextAlignment center
-skinparam nodesep 32
-skinparam ranksep 40
+skinparam nodesep 30
+skinparam ranksep 38
 skinparam ArrowColor #475569
 skinparam ArrowThickness 1
 skinparam actor {
@@ -34,184 +34,100 @@ actor "Visiteur" as Visitor
 actor "Membre\n(MEMBER)" as Member
 actor "Administrateur\n(ADMIN)" as Admin
 
-' Généralisation : le membre dispose également des fonctions publiques ;
-' l'administrateur hérite des fonctions du membre.
 Member --|> Visitor
 Admin --|> Member
 
-rectangle "Système FoundIt AI" {
-
+rectangle "Système FoundIt" {
   package "Accès public" {
-    usecase "Consulter la page\nd'accueil" as UC_Home
-    usecase "Consulter les annonces\npubliques" as UC_Browse
-    usecase "Rechercher des\nannonces" as UC_Search
-    usecase "Filtrer les\nannonces" as UC_Filter
-    usecase "Trier et paginer\nles résultats" as UC_SortPage
-    usecase "Consulter le détail\nd'une annonce" as UC_Details
-    usecase "Créer un compte" as UC_Register
-    usecase "Se connecter" as UC_Login
+    usecase "Consulter la page\nd'accueil" as Home
+    usecase "Consulter les annonces\npubliques" as Browse
+    usecase "Rechercher des annonces" as Search
+    usecase "Filtrer les annonces" as Filter
+    usecase "Consulter le détail\nd'une annonce" as Details
+    usecase "Créer un compte" as Register
+    usecase "Se connecter" as Login
   }
 
   package "Espace membre" {
-    usecase "Se déconnecter" as UC_Logout
-    usecase "Consulter son profil" as UC_ViewProfile
-    usecase "Modifier son profil" as UC_EditProfile
-    usecase "Consulter son\ntableau de bord" as UC_MemberDashboard
-
-    usecase "Publier une annonce" as UC_Publish
-    usecase "Publier un objet perdu\n(LOST)" as UC_CreateLost
-    usecase "Publier un objet trouvé\n(FOUND)" as UC_CreateFound
-    usecase "Consulter ses annonces" as UC_ViewOwn
-    usecase "Modifier ses annonces" as UC_EditOwn
-    usecase "Supprimer ses annonces" as UC_DeleteOwn
-    usecase "Signaler une annonce" as UC_Flag
-    usecase "Consulter les suggestions de\ncorrespondance IA" as UC_Matches
+    usecase "Se déconnecter" as Logout
+    usecase "Publier une annonce\nLOST ou FOUND" as Publish
+    usecase "Modifier sa propre annonce" as EditOwn
+    usecase "Supprimer sa propre annonce" as DeleteOwn
   }
 
-  package "Demandes de mise en relation" {
-    usecase "Envoyer une demande\nde mise en relation" as UC_SendClaim
-    usecase "Réclamer un objet trouvé\n(OWNER_CLAIM)" as UC_OwnerClaim
-    usecase "Signaler avoir trouvé\nun objet perdu (FINDER_SIGNAL)" as UC_FinderSignal
-    usecase "Consulter les demandes\nenvoyées" as UC_ViewSent
-    usecase "Consulter les demandes\nreçues" as UC_ViewReceived
-    usecase "Accepter une demande" as UC_Accept
-    usecase "Refuser une demande" as UC_Reject
-    usecase "Annuler une demande" as UC_Cancel
-    usecase "Confirmer la restitution\nd'un objet" as UC_ConfirmReturn
-  }
-
-  package "Administration" {
-    usecase "Gérer les utilisateurs" as UC_ManageUsers
-    usecase "Suspendre un compte" as UC_Suspend
-    usecase "Réactiver un compte" as UC_Reactivate
-
-    usecase "Modérer les annonces" as UC_Moderate
-    usecase "Approuver une annonce" as UC_Approve
-    usecase "Rejeter une annonce" as UC_RejectReport
-    usecase "Retirer une annonce publiée" as UC_RemoveReport
-
-    usecase "Gérer les catégories" as UC_ManageCategories
-    usecase "Ajouter une catégorie" as UC_AddCategory
-    usecase "Modifier une catégorie" as UC_EditCategory
-    usecase "Désactiver une catégorie" as UC_DisableCategory
-    usecase "Supprimer une catégorie" as UC_DeleteCategory
-
-    usecase "Examiner les signalements" as UC_ReviewFlags
-    usecase "Classer un signalement\nsans suite" as UC_DismissFlag
-    usecase "Prendre une mesure\nde modération" as UC_FlagAction
-    usecase "Consulter les statistiques\nglobales" as UC_Statistics
+  package "Administration disponible par API" {
+    usecase "Gérer les catégories" as ManageCategories
+    usecase "Ajouter une catégorie" as AddCategory
+    usecase "Modifier une catégorie\nou son état actif" as EditCategory
+    usecase "Supprimer une catégorie\nnon utilisée" as DeleteCategory
+    usecase "Modifier le statut de\nmodération d'une annonce" as Moderate
+    usecase "Approuver une annonce" as Approve
+    usecase "Rejeter une annonce" as Reject
   }
 }
 
-' Fonctionnalités publiques.
-Visitor -- UC_Home
-Visitor -- UC_Browse
-Visitor -- UC_Search
-Visitor -- UC_Details
-Visitor -- UC_Register
-Visitor -- UC_Login
+Visitor -- Home
+Visitor -- Browse
+Visitor -- Search
+Visitor -- Details
+Visitor -- Register
+Visitor -- Login
 
-' Fonctionnalités du membre authentifié.
-Member -- UC_Logout
-Member -- UC_ViewProfile
-Member -- UC_EditProfile
-Member -- UC_MemberDashboard
-Member -- UC_Publish
-Member -- UC_ViewOwn
-Member -- UC_EditOwn
-Member -- UC_DeleteOwn
-Member -- UC_Flag
-Member -- UC_Matches
+Member -- Logout
+Member -- Publish
+Member -- EditOwn
+Member -- DeleteOwn
 
-' Spécialisations des publications.
-UC_CreateLost --|> UC_Publish
-UC_CreateFound --|> UC_Publish
+Admin -- ManageCategories
+Admin -- Moderate
 
-' Demandes de mise en relation.
-Member -- UC_OwnerClaim
-Member -- UC_FinderSignal
-Member -- UC_ViewSent
-Member -- UC_ViewReceived
-Member -- UC_Accept
-Member -- UC_Reject
-Member -- UC_Cancel
-Member -- UC_ConfirmReturn
+Filter ..> Search : <<extend>>
+AddCategory ..> ManageCategories : <<extend>>
+EditCategory ..> ManageCategories : <<extend>>
+DeleteCategory ..> ManageCategories : <<extend>>
+Approve ..> Moderate : <<extend>>
+Reject ..> Moderate : <<extend>>
 
-UC_OwnerClaim --|> UC_SendClaim
-UC_FinderSignal --|> UC_SendClaim
-
-' Fonctionnalités administrateur.
-Admin -- UC_ManageUsers
-Admin -- UC_Moderate
-Admin -- UC_ManageCategories
-Admin -- UC_ReviewFlags
-Admin -- UC_Statistics
-
-' Relations extend : options exécutées seulement dans certains scénarios.
-UC_Filter ..> UC_Search : <<extend>>
-UC_SortPage ..> UC_Search : <<extend>>
-UC_Details ..> UC_Browse : <<extend>>
-
-UC_Suspend ..> UC_ManageUsers : <<extend>>
-UC_Reactivate ..> UC_ManageUsers : <<extend>>
-
-UC_Approve ..> UC_Moderate : <<extend>>
-UC_RejectReport ..> UC_Moderate : <<extend>>
-UC_RemoveReport ..> UC_Moderate : <<extend>>
-
-UC_AddCategory ..> UC_ManageCategories : <<extend>>
-UC_EditCategory ..> UC_ManageCategories : <<extend>>
-UC_DisableCategory ..> UC_ManageCategories : <<extend>>
-UC_DeleteCategory ..> UC_ManageCategories : <<extend>>
-
-UC_DismissFlag ..> UC_ReviewFlags : <<extend>>
-UC_FlagAction ..> UC_ReviewFlags : <<extend>>
-
-' Notes de contraintes métier importantes.
-note right of UC_SendClaim
-  Préconditions :
-  - membre authentifié et actif ;
-  - annonce approuvée et ouverte ;
-  - l'auteur ne réclame pas sa propre annonce.
+note right of Publish
+  Session Bearer JWT requise.
+  Le backend vérifie que le compte
+  est actif et que la catégorie est active.
+  Une nouvelle annonce est PENDING / OPEN.
 end note
 
-note right of UC_OwnerClaim
-  Concerne exclusivement
-  une annonce de type FOUND.
+note right of EditOwn
+  Le propriétaire authentifié ou ADMIN
+  peut modifier une annonce existante.
+  Une modification d'un champ principal
+  d'une annonce APPROVED la renvoie à PENDING.
 end note
 
-note right of UC_FinderSignal
-  Concerne exclusivement
-  une annonce de type LOST.
+note right of DeleteOwn
+  La suppression est logique :
+  deletedAt est renseigné et l'annonce
+  disparaît de la visibilité publique.
 end note
 
-note bottom of UC_ConfirmReturn
-  La restitution est terminée après
-  confirmation par les deux participants.
-  L'acceptation seule ne suffit pas.
+note bottom of ManageCategories
+  GET /api/categories est public et retourne
+  les catégories actives.
+  POST, PATCH et DELETE sont réservés à ADMIN.
+  DELETE est refusé si des annonces utilisent
+  encore la catégorie.
 end note
 
-note right of UC_Matches
-  Disponible au propriétaire d'une annonce
-  approuvée et non résolue.
-  Le moteur compare les titres et descriptions
-  en français et en anglais et retourne au plus
-  cinq candidates LOST/FOUND opposées,
-  approuvées et non résolues.
-  Le score exprime une similarité, pas une
-  probabilité ni une preuve de correspondance.
-  Le service IA est interne : ce n'est pas
-  un acteur externe du système.
+note bottom of Moderate
+  Endpoint disponible : PATCH
+  /api/reports/:id/moderation.
+  ADMIN peut fixer PENDING, APPROVED ou REJECTED.
+  Il n'existe pas de route de liste des annonces
+  en attente ni d'écran admin Angular livré.
 end note
 
-note bottom of UC_Moderate
-  Le rôle ADMIN est attribué côté serveur.
-  Il ne peut pas être choisi à l'inscription.
-end note
-
-note bottom of UC_Accept
-  Seul l'auteur de l'annonce peut
-  accepter ou refuser une demande.
+note bottom of Admin
+  Les fonctions de gestion des utilisateurs,
+  des ContentFlags, des statistiques et les
+  workflows Claim ne sont pas exposés par l'API.
 end note
 
 @enduml

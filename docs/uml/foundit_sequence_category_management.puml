@@ -1,0 +1,94 @@
+@startuml
+title FoundIt — Séquence de gestion des catégories par ADMIN
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Administrateur" as Admin
+boundary "Client HTTP\n(interface admin Angular absente)" as Client
+control "Routeur Express\n/api/categories" as API
+participant "requireAuth + requireAdmin" as Auth
+participant "PrismaStore" as Store
+database "PostgreSQL" as DB
+
+== Création ==
+Admin -> Client : Saisir nom et description facultative
+Client -> API : POST /api/categories\nAuthorization: Bearer JWT
+activate API
+API -> Auth : Vérifier JWT, compte ACTIVE et rôle ADMIN
+alt Non authentifié ou rôle insuffisant
+  Auth --> API : 401 / 403
+  API --> Client : 401 / 403
+else ADMIN autorisé
+  API -> API : Valider createSchema
+  API -> Store : listCategories(includeInactive=true)
+  Store -> DB : SELECT categories
+  DB --> Store : Catégories
+  alt Nom déjà utilisé (comparaison insensible à la casse)
+    Store --> API : Catégorie existante
+    API --> Client : 409 CATEGORY_TAKEN
+  else Nom disponible
+    API -> Store : createCategory(name, description)
+    Store -> DB : INSERT categories\n(is_active = true)
+    DB --> Store : Catégorie créée
+    Store --> API : CategoryRecord
+    API --> Client : 201 Created + category
+  end
+end
+deactivate API
+
+== Modification / activation ==
+Admin -> Client : Modifier nom, description ou isActive
+Client -> API : PATCH /api/categories/:id
+activate API
+API -> Auth : Vérifier JWT, compte ACTIVE et rôle ADMIN
+API -> API : Valider updateSchema
+API -> Store : findCategoryById(id)
+Store -> DB : SELECT categories WHERE id = ?
+DB --> Store : Catégorie ou aucun résultat
+alt Catégorie absente
+  API --> Client : 404 NOT_FOUND
+else Catégorie présente
+  API -> Store : updateCategory(id, changes)
+  Store -> DB : UPDATE categories
+  DB --> Store : Catégorie mise à jour
+  Store --> API : CategoryRecord
+  API --> Client : 200 OK + category
+end
+deactivate API
+
+== Suppression ==
+Admin -> Client : Demander la suppression d'une catégorie
+Client -> API : DELETE /api/categories/:id
+activate API
+API -> Auth : Vérifier JWT, compte ACTIVE et rôle ADMIN
+API -> Store : findCategoryById(id)
+Store -> DB : SELECT categories WHERE id = ?
+DB --> Store : Catégorie ou aucun résultat
+alt Catégorie absente
+  API --> Client : 404 NOT_FOUND
+else Catégorie présente
+  API -> Store : hasReportsForCategory(id)
+  Store -> DB : SELECT COUNT(*) FROM item_reports\nWHERE category_id = ?
+  DB --> Store : Nombre de signalements référents
+  alt Au moins un signalement utilise la catégorie
+    API --> Client : 400 CATEGORY_IN_USE
+  else Aucun signalement ne l'utilise
+    API -> Store : deleteCategory(id)
+    Store -> DB : DELETE FROM categories WHERE id = ?
+    DB --> Store : Suppression effectuée
+    Store --> API : Confirmation
+    API --> Client : 204 No Content
+  end
+end
+deactivate API
+
+note over Admin,Client
+  Les écritures nécessitent ADMIN.
+  GET /api/categories est public et ne retourne
+  que les catégories actives.
+  Aucun écran d'administration Angular n'est
+  disponible dans la version actuelle.
+end note
+@enduml

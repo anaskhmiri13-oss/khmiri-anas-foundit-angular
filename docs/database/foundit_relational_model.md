@@ -1,12 +1,15 @@
-# FoundIt AI — Modèle relationnel PostgreSQL
+# FoundIt — Modèle relationnel PostgreSQL
 
-**Version :** 1.2  
-**Référence :** cahier des charges FoundIt AI v1.2 et diagramme de classes validés le 27/11/2026  
-**Statut :** proposition de modèle relationnel pour revue.
+**Référence technique principale :** `backend/prisma/schema.prisma` et `backend/prisma/migrations/20261130000000_init/migration.sql`.  
+**Base Docker :** PostgreSQL 16.  
+**Périmètre applicatif actif :** `users`, `categories`, `item_reports`.  
+**Modèles hérités toujours persistés :** `claims`, `content_flags`.
 
-## 1. Périmètre
+## 1. Statut et périmètre
 
-Le modèle relationnel conserve les cinq entités métier du diagramme de classes :
+Ce document décrit le schéma réellement présent dans le backend, et non une proposition indépendante.
+
+Le schéma physique comprend cinq tables :
 
 1. `users`
 2. `categories`
@@ -14,197 +17,197 @@ Le modèle relationnel conserve les cinq entités métier du diagramme de classe
 4. `claims`
 5. `content_flags`
 
-Les neuf énumérations métier deviennent des types ENUM PostgreSQL. Les classes de service et les DTO du matching IA ne sont pas des tables.
+Les trois premières sont utilisées par les routes Express actuellement enregistrées. Les tables `claims` et `content_flags` ainsi que leurs enums et relations restent dans Prisma et dans la migration initiale, mais l'application Express n'enregistre aucune route correspondante. Leur présence en base ne signifie donc pas que les workflows de demande de mise en relation ou de signalement de contenu sont actifs.
 
-## 2. Décisions physiques proposées
+Les fichiers de documentation sont organisés ainsi :
 
-| Sujet | Décision | Justification |
+- `backend/prisma/schema.prisma` : schéma Prisma utilisé par le backend ;
+- `backend/prisma/migrations/20261130000000_init/migration.sql` : migration SQL réellement appliquée ;
+- `foundit_prisma_schema.prisma` : miroir documentaire du schéma Prisma actif ;
+- `foundit_postgresql_schema.sql` : copie documentaire du DDL de la migration initiale ;
+- `foundit_relational_model.puml` : représentation graphique des cinq tables.
+
+## 2. Conventions physiques
+
+| Sujet | Valeur dans le schéma réel |
+|---|---|
+| Identifiants | UUID avec `gen_random_uuid()` |
+| Chaînes courtes | VARCHAR avec tailles définies dans Prisma et SQL |
+| Textes longs | TEXT |
+| Date de perte/découverte | DATE |
+| Horodatages | TIMESTAMPTZ |
+| Suppression d'un signalement | Logique via `item_reports.deleted_at` |
+| Clés étrangères | `ON DELETE RESTRICT` et `ON UPDATE RESTRICT` |
+| Mise à jour des horodatages | `@updatedAt` Prisma et triggers SQL `set_updated_at` |
+| Moteur de base | PostgreSQL 16 dans Docker Compose |
+
+## 3. Énumérations PostgreSQL
+
+| Enum | Valeurs | Usage |
 |---|---|---|
-| Identifiants | UUID avec `gen_random_uuid()` | Identifiants non séquentiels et génération côté base. |
-| Horodatages | `TIMESTAMPTZ(6)` | Conservation d'instants avec fuseau/UTC. |
-| Date de perte/découverte | `DATE` | La date métier n'exige pas une heure précise. |
-| Suppression d'annonce | Suppression logique avec `deleted_at` | Préserver l'historique des demandes et signalements. |
-| Suppression référentielle | `ON DELETE RESTRICT` | Éviter de supprimer les auteurs, annonces ou catégories encore référencés. |
-| Coordonnées privées | Stockées uniquement dans `users` et les détails privés de `claims` | Aucun champ privé n'est transmis au service IA. |
-| Résultats IA | DTO calculés à la demande, non persistés | Cohérence avec le diagramme de classes et le périmètre V1.2. |
-| État de mise à jour | Trigger PostgreSQL sur `updated_at`, complété par Prisma `@updatedAt` | Garantir la mise à jour lors des écritures SQL et via Prisma. |
+| `user_role` | MEMBER, ADMIN | Rôle d'un utilisateur |
+| `account_status` | ACTIVE, SUSPENDED | État du compte |
+| `item_type` | LOST, FOUND | Type de signalement |
+| `moderation_status` | PENDING, APPROVED, REJECTED | Modération d'un signalement |
+| `resolution_status` | OPEN, IN_PROGRESS, RESOLVED | État de résolution |
+| `claim_type` | OWNER_CLAIM, FINDER_SIGNAL | Modèle Claim hérité |
+| `claim_status` | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED | Modèle Claim hérité |
+| `flag_reason` | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER | Modèle ContentFlag hérité |
+| `flag_status` | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED | Modèle ContentFlag hérité |
 
-La version PostgreSQL cible est 13 ou ultérieure, pour utiliser la fonction native `gen_random_uuid()`.
+## 4. Tables et attributs
 
-## 3. Tables et attributs
-
-### 3.1 `users`
+### 4.1 `users` — utilisée par l'authentification
 
 | Colonne | Type PostgreSQL | Null | Règle |
 |---|---|---:|---|
 | id | UUID | Non | PK, généré par défaut |
-| full_name | VARCHAR(120) | Non | Nom non vide |
-| email | VARCHAR(255) | Non | Unique, stocké en minuscules et sans espaces périphériques |
-| password_hash | VARCHAR(255) | Non | Hash uniquement, jamais de mot de passe en clair |
-| phone | VARCHAR(30) | Oui | Téléphone facultatif |
-| share_phone_after_acceptance | BOOLEAN | Non | Défaut FALSE |
+| full_name | VARCHAR(120) | Non | Nom non vide selon CHECK |
+| email | VARCHAR(255) | Non | Unique, normalisé selon CHECK |
+| password_hash | VARCHAR(255) | Non | Hash bcrypt, jamais renvoyé par l'API |
+| phone | VARCHAR(30) | Oui | Facultatif |
+| share_phone_after_acceptance | BOOLEAN | Non | Défaut FALSE ; champ hérité du parcours Claim |
 | role | user_role | Non | Défaut MEMBER |
 | account_status | account_status | Non | Défaut ACTIVE |
 | created_at | TIMESTAMPTZ | Non | Défaut CURRENT_TIMESTAMP |
-| updated_at | TIMESTAMPTZ | Non | Maintenu par trigger et Prisma |
+| updated_at | TIMESTAMPTZ | Non | Trigger SQL et Prisma |
 
-Le rôle ADMIN reste attribué exclusivement par un mécanisme serveur contrôlé. L'e-mail est normalisé avant insertion ; une contrainte CHECK renforce cette règle au niveau de la base.
+Le backend normalise l'e-mail à l'inscription et impose MEMBER. Le compte est actif par défaut. Le rôle ADMIN n'est pas accepté depuis le formulaire public.
 
-### 3.2 `categories`
+### 4.2 `categories` — utilisée par la gestion des catégories
 
 | Colonne | Type PostgreSQL | Null | Règle |
 |---|---|---:|---|
 | id | UUID | Non | PK |
-| name | VARCHAR(80) | Non | Unique, non vide, sans espaces périphériques |
-| description | TEXT | Oui | Description facultative |
+| name | VARCHAR(80) | Non | Unique, non vide et sans espaces périphériques selon CHECK |
+| description | TEXT | Oui | Facultatif |
 | is_active | BOOLEAN | Non | Défaut TRUE |
-| created_at / updated_at | TIMESTAMPTZ | Non | Horodatages |
+| created_at | TIMESTAMPTZ | Non | Défaut CURRENT_TIMESTAMP |
+| updated_at | TIMESTAMPTZ | Non | Trigger SQL et Prisma |
 
-La contrainte unique sur `name` est sensible à la casse dans cette version. L'API doit normaliser les espaces et les conventions de casse avant insertion. Une unicité insensible à la casse pourra être ajoutée par index d'expression si elle devient nécessaire.
+L'endpoint public liste uniquement les catégories actives. Les opérations de création, modification et suppression nécessitent ADMIN. L'API autorise la modification de `is_active`. La suppression physique est refusée par le handler lorsqu'une annonce référence encore la catégorie.
 
-### 3.3 `item_reports`
+### 4.3 `item_reports` — utilisée par les signalements LOST/FOUND
 
 | Colonne | Type PostgreSQL | Null | Règle |
 |---|---|---:|---|
 | id | UUID | Non | PK |
-| title | VARCHAR(160) | Non | Non vide |
-| description | TEXT | Non | Non vide |
+| title | VARCHAR(160) | Non | Non vide selon CHECK |
+| description | TEXT | Non | Non vide selon CHECK |
 | type | item_type | Non | LOST ou FOUND |
-| country | VARCHAR(100) | Non | Non vide |
-| city | VARCHAR(100) | Non | Non vide |
-| location_details | TEXT | Oui | Précision facultative |
+| country | VARCHAR(100) | Non | Non vide selon CHECK |
+| city | VARCHAR(100) | Non | Non vide selon CHECK |
+| location_details | TEXT | Oui | Facultatif |
 | item_date | DATE | Non | Date de perte/découverte |
-| image_url | TEXT | Oui | Référence d'image facultative |
+| image_url | TEXT | Oui | URL facultative |
 | moderation_status | moderation_status | Non | Défaut PENDING |
 | resolution_status | resolution_status | Non | Défaut OPEN |
-| user_id | UUID | Non | FK vers users.id |
-| category_id | UUID | Non | FK vers categories.id |
-| created_at / updated_at | TIMESTAMPTZ | Non | Horodatages |
+| user_id | UUID | Non | FK vers `users.id` |
+| category_id | UUID | Non | FK vers `categories.id` |
+| created_at | TIMESTAMPTZ | Non | Défaut CURRENT_TIMESTAMP |
+| updated_at | TIMESTAMPTZ | Non | Trigger SQL et Prisma |
 | deleted_at | TIMESTAMPTZ | Oui | Date de suppression logique |
 
-### 3.4 `claims`
+Une création via `POST /api/reports` impose PENDING / OPEN. Les endpoints publics de liste et de détail excluent les annonces non APPROVED, RESOLVED ou dont `deleted_at` est renseigné. Lorsqu'un champ principal est modifié sur une annonce APPROVED, l'API la repasse à PENDING. `DELETE /api/reports/:id` renseigne `deleted_at` au lieu de supprimer la ligne.
+
+### 4.4 `claims` — modèle hérité, non exposé par les routes actives
 
 | Colonne | Type PostgreSQL | Null | Règle |
 |---|---|---:|---|
 | id | UUID | Non | PK |
 | type | claim_type | Non | OWNER_CLAIM ou FINDER_SIGNAL |
-| message | TEXT | Non | Message non vide |
-| proof_details | TEXT | Oui | Détail privé et facultatif |
+| message | TEXT | Non | Non vide selon CHECK |
+| proof_details | TEXT | Oui | Facultatif |
 | status | claim_status | Non | Défaut PENDING |
-| item_report_id | UUID | Non | FK vers item_reports.id |
-| claimant_id | UUID | Non | FK vers users.id |
-| owner_confirmed_at | TIMESTAMPTZ | Oui | Confirmation du propriétaire |
-| claimant_confirmed_at | TIMESTAMPTZ | Oui | Confirmation du demandeur |
+| item_report_id | UUID | Non | FK vers `item_reports.id` |
+| claimant_id | UUID | Non | FK vers `users.id` |
+| owner_confirmed_at | TIMESTAMPTZ | Oui | Champ hérité |
+| claimant_confirmed_at | TIMESTAMPTZ | Oui | Champ hérité |
 | created_at / updated_at | TIMESTAMPTZ | Non | Horodatages |
 
-Une contrainte CHECK interdit le statut COMPLETED si l'une des deux dates de confirmation manque.
+La migration impose que le statut COMPLETED soit accompagné des deux dates de confirmation. Un index unique partiel garantit au plus un Claim ACCEPTED par annonce. Ces contraintes décrivent le schéma persistant ; le backend actuel n'expose aucune route `/api/claims`.
 
-### 3.5 `content_flags`
+### 4.5 `content_flags` — modèle hérité, non exposé par les routes actives
 
 | Colonne | Type PostgreSQL | Null | Règle |
 |---|---|---:|---|
 | id | UUID | Non | PK |
-| reporter_id | UUID | Non | FK vers users.id |
-| item_report_id | UUID | Non | FK vers item_reports.id |
-| reason | flag_reason | Non | Motif du signalement |
-| details | TEXT | Oui | Détail facultatif |
+| reporter_id | UUID | Non | FK vers `users.id` |
+| item_report_id | UUID | Non | FK vers `item_reports.id` |
+| reason | flag_reason | Non | Motif parmi les valeurs de l'enum |
+| details | TEXT | Oui | Facultatif |
 | status | flag_status | Non | Défaut PENDING |
 | created_at / updated_at | TIMESTAMPTZ | Non | Horodatages |
 
-## 4. Clés étrangères et cardinalités
+La table et ses relations sont toujours créées par la migration et représentées dans Prisma. Aucune route ContentFlag n'est enregistrée dans l'application Express active.
 
-| Relation | Cardinalité | Clé étrangère | Suppression |
+## 5. Relations et cardinalités
+
+| Relation | Cardinalité | FK | Règle de suppression |
 |---|---|---|---|
-| User → ItemReport | 1 → 0..* | item_reports.user_id | RESTRICT |
-| Category → ItemReport | 1 → 0..* | item_reports.category_id | RESTRICT |
-| User → Claim | 1 → 0..* | claims.claimant_id | RESTRICT |
-| ItemReport → Claim | 1 → 0..* | claims.item_report_id | RESTRICT |
-| User → ContentFlag | 1 → 0..* | content_flags.reporter_id | RESTRICT |
-| ItemReport → ContentFlag | 1 → 0..* | content_flags.item_report_id | RESTRICT |
+| User → ItemReport | 1 → 0..* | `item_reports.user_id` | RESTRICT |
+| Category → ItemReport | 1 → 0..* | `item_reports.category_id` | RESTRICT |
+| User → Claim | 1 → 0..* | `claims.claimant_id` | RESTRICT |
+| ItemReport → Claim | 1 → 0..* | `claims.item_report_id` | RESTRICT |
+| User → ContentFlag | 1 → 0..* | `content_flags.reporter_id` | RESTRICT |
+| ItemReport → ContentFlag | 1 → 0..* | `content_flags.item_report_id` | RESTRICT |
 
-L'auteur de l'annonce liée à une demande est obtenu par `claims.item_report_id → item_reports.user_id`. Il n'y a donc pas de deuxième FK propriétaire dans `claims`.
+Chaque clé étrangère est obligatoire. Chaque enregistrement enfant est donc relié à exactement un enregistrement parent ; un parent peut ne posséder aucun enfant ou en posséder plusieurs.
 
-## 5. Contraintes et règles métier
+## 6. Contraintes et index de la migration
 
-### Garanties directement dans PostgreSQL
+### Contraintes CHECK et UNIQUE
 
-- PK UUID sur chaque table.
-- Unicité de l'e-mail et du nom de catégorie.
-- Valeurs contrôlées par les neuf types ENUM.
-- Champs obligatoires et textes non vides.
-- Toutes les clés étrangères en `ON DELETE RESTRICT` et `ON UPDATE RESTRICT`.
-- `claims.status = COMPLETED` exige `owner_confirmed_at` et `claimant_confirmed_at`.
-- Un index unique partiel garantit qu'une seule demande au statut ACCEPTED existe par annonce à un instant donné :
+La migration initiale définit :
 
-```sql
-CREATE UNIQUE INDEX claims_one_active_accepted_per_report_uk
-ON claims (item_report_id)
-WHERE status = 'ACCEPTED';
-```
+- `users_full_name_nonempty_ck` ;
+- `users_email_normalized_ck` et `users_email_uk` ;
+- `categories_name_nonempty_ck`, `categories_name_trimmed_ck` et `categories_name_uk` ;
+- les CHECK de non-vacuité pour le titre, la description, le pays et la ville de `item_reports` ;
+- `claims_message_nonempty_ck` ;
+- `claims_completed_confirmations_ck` ;
+- les six clés étrangères avec RESTRICT ;
+- `claims_one_active_accepted_per_report_uk`, index unique partiel sur `claims(item_report_id)` lorsque `status = 'ACCEPTED'`.
 
-### Garanties à réaliser dans le backend Express avec transaction
+### Index secondaires
 
-Certaines règles dépendent de plusieurs tables et ne sont pas représentables par une simple contrainte CHECK :
-
-- `OWNER_CLAIM` doit viser une annonce FOUND.
-- `FINDER_SIGNAL` doit viser une annonce LOST.
-- Le demandeur ne doit pas être l'auteur de l'annonce.
-- L'annonce doit être APPROVED, OPEN et non supprimée au moment de la demande.
-- Le demandeur doit être un compte actif.
-- Le signalant ne doit pas être l'auteur de l'annonce.
-- Seul l'auteur de l'annonce peut accepter/refuser une demande.
-- À l'acceptation, l'annonce passe à IN_PROGRESS.
-- À la seconde confirmation, la demande passe à COMPLETED et l'annonce à RESOLVED.
-
-Pour éviter deux acceptations concurrentes, le backend doit exécuter la transition dans une transaction et verrouiller la ligne `item_reports` correspondante (`SELECT ... FOR UPDATE`). L'index unique partiel reste la protection finale en base.
-
-### Suppressions
-
-Une annonce est masquée par renseignement de `deleted_at`, pas par suppression physique. Les catégories utilisées sont désactivées plutôt que supprimées. Les comptes sont suspendus plutôt que supprimés physiquement dans les parcours ordinaires de l'application.
-
-## 6. Index proposés
-
-| Index | Colonnes | Utilité |
+| Index | Colonnes | Utilité prévue |
 |---|---|---|
-| `users_email_uk` | email UNIQUE | Connexion et unicité |
-| `categories_name_uk` | name UNIQUE | Unicité de catégorie |
-| `item_reports_candidate_search_idx` | type, country, city, category_id, item_date DESC | Préfiltrer les candidates LOST/FOUND |
-| `item_reports_public_status_idx` | moderation_status, resolution_status, created_at DESC | Consultation publique |
-| `item_reports_author_created_idx` | user_id, created_at DESC | Tableau de bord du membre |
-| `item_reports_category_idx` | category_id | Filtre par catégorie |
-| `claims_report_status_created_idx` | item_report_id, status, created_at DESC | Demandes reçues |
-| `claims_claimant_created_idx` | claimant_id, created_at DESC | Demandes envoyées |
-| `claims_one_active_accepted_per_report_uk` | item_report_id WHERE status=ACCEPTED | Une seule demande acceptée active |
-| `content_flags_status_created_idx` | status, created_at DESC | File de modération |
-| `content_flags_report_created_idx` | item_report_id, created_at DESC | Signalements d'une annonce |
+| `item_reports_candidate_search_idx` | type, country, city, category_id, item_date DESC | Recherche de signalements |
+| `item_reports_public_status_idx` | moderation_status, resolution_status, created_at DESC | Visibilité publique |
+| `item_reports_author_created_idx` | user_id, created_at DESC | Accès par auteur |
+| `item_reports_category_idx` | category_id | Filtre catégorie |
+| `claims_report_status_created_idx` | item_report_id, status, created_at DESC | Modèle Claim hérité |
+| `claims_claimant_created_idx` | claimant_id, created_at DESC | Modèle Claim hérité |
+| `content_flags_status_created_idx` | status, created_at DESC | Modèle ContentFlag hérité |
+| `content_flags_report_created_idx` | item_report_id, created_at DESC | Modèle ContentFlag hérité |
 
-Les index de recherche textuelle avancée (trigrammes ou full-text) ne sont pas imposés à ce stade. Ils seront choisis après mesure des requêtes réelles. Le matching sémantique V1.2 calcule ses embeddings à la demande : aucun vecteur ni score n'est stocké dans PostgreSQL.
+La recherche textuelle actuelle utilise des filtres Prisma `contains` insensibles à la casse. La migration ne définit pas d'index trigramme ou full-text spécifique.
 
-## 7. Mapping Prisma
+### Triggers
 
-Le fichier `foundit_prisma_schema.prisma` fournit une représentation des mêmes modèles pour Prisma :
+La migration définit la fonction `set_updated_at()` et un trigger `BEFORE UPDATE` pour chacune des cinq tables : users, categories, item_reports, claims et content_flags.
 
-- `@map` et `@@map` relient les noms camelCase TypeScript aux noms snake_case SQL.
-- Les types `String @db.Uuid`, `DateTime @db.Date` et `DateTime @db.Timestamptz(6)` correspondent aux types physiques.
-- Les relations Prisma reflètent exactement les six relations FK.
-- Les index ordinaires sont déclarés avec `@@index`.
-- Le CHECK de complétion et les triggers `updated_at` sont conservés dans le SQL de migration. L'index unique partiel des demandes ACCEPTED est aussi déclaré dans le schéma Prisma avec la fonctionnalité Preview partialIndexes (Prisma ORM 7.4+), et figure dans le DDL PostgreSQL de référence.
+## 7. Correspondance Prisma / SQL
 
-Le fichier Prisma est un brouillon de conception placé dans `docs/database/`. Il cible le générateur prisma-client de Prisma ORM 7 et active la fonctionnalité Preview partialIndexes disponible à partir de Prisma 7.4. Avec Prisma ORM 7, l'URL de connexion sera configurée dans prisma.config.ts plutôt que dans le bloc datasource. Le fichier sera déplacé vers `backend/prisma/schema.prisma` lorsque le backend sera initialisé ; le chemin de sortie du client généré et le fichier de configuration seront alors adaptés à l'arborescence réelle.
+Le schéma actif `backend/prisma/schema.prisma` décrit les cinq modèles, les neuf enums, les types natifs, les noms physiques via `@map` / `@@map`, les six relations FK et les index ordinaires.
 
-## 8. Fichiers du livrable
+Les points suivants restent dans la migration SQL et ne sont pas représentés comme contraintes Prisma natives dans le schéma actif :
 
-- `foundit_relational_model.puml` : diagramme relationnel éditable.
-- `foundit_postgresql_schema.sql` : DDL PostgreSQL de référence.
-- `foundit_prisma_schema.prisma` : mapping Prisma proposé.
-- `foundit_relational_model.md` : dictionnaire de données, contraintes et décisions.
+- les CHECK de validation des champs ;
+- les triggers `updated_at` ;
+- l'index unique partiel Claim ACCEPTED.
 
-## 9. Décisions restant à confirmer
+Le commentaire d'en-tête du schéma Prisma backend indique explicitement que la migration SQL reste l'autorité pour ces contraintes physiques. La version documentaire `foundit_prisma_schema.prisma` est maintenue comme miroir du fichier backend, avec un chemin de génération adapté à son emplacement documentaire.
 
-- Version exacte de PostgreSQL dans l'image Docker.
-- Politique de suppression et anonymisation des comptes pour les demandes RGPD éventuelles.
-- Longueurs maximales de certains champs selon les maquettes finales.
-- Nécessité d'une unicité de catégorie insensible à la casse.
-- Index spécialisés de recherche après les premiers tests de charge.
+Le fichier `foundit_postgresql_schema.sql` est une copie documentaire du DDL de `backend/prisma/migrations/20261130000000_init/migration.sql`. La migration du backend reste la référence à appliquer ; ne lance pas séparément le fichier documentaire.
 
-Ces décisions n'empêchent pas de valider la structure relationnelle proposée.
+## 8. Utilisation dans l'application actuelle
+
+Les routeurs enregistrés dans `backend/src/app.ts` sont `/api/auth`, `/api/categories` et `/api/reports`.
+
+- Les fonctionnalités actives utilisent principalement users, categories et item_reports.
+- Les modèles claims et content_flags sont conservés dans le schéma physique, sans endpoints actifs.
+- Le matching IA ne possède ni table dédiée ni endpoint actif.
+- Les fonctions de gestion de catégorie et de modération sont disponibles par API ; l'interface d'administration Angular n'est pas livrée.
+

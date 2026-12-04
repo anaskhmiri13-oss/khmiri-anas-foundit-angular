@@ -1,18 +1,17 @@
-// FoundIt AI — Prisma schema draft corresponding to foundit_postgresql_schema.sql
-// The custom SQL migration remains authoritative for CHECK constraints,
-// updated_at triggers, and the partial unique index on ACCEPTED claims.
+// FoundIt — miroir documentaire de backend/prisma/schema.prisma.
+// Source de vérité : backend/prisma/schema.prisma.
+// Le chemin output est ajusté pour ce fichier placé dans docs/database/.
+// Les CHECK, triggers updated_at et l'index unique partiel Claim ACCEPTED
+// restent définis par la migration SQL initiale du backend.
 
-// Target: Prisma ORM 7.4+ (partialIndexes is a Preview feature in the v7 line).
-// The output path is provisional while this file lives in docs/database/.
 generator client {
-  provider        = "prisma-client"
-  output          = "./generated"
-  previewFeatures = ["partialIndexes"]
+  provider = "prisma-client"
+  output   = "../../backend/src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  // Prisma ORM 7 reads the connection URL from prisma.config.ts.
+  // Prisma ORM 7 lit l'URL depuis backend/prisma.config.ts.
 }
 
 enum UserRole {
@@ -151,36 +150,35 @@ model ItemReport {
 }
 
 model Claim {
-  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  type              ClaimType
-  message           String     @db.Text
-  proofDetails      String?    @map("proof_details") @db.Text
-  status            ClaimStatus @default(PENDING)
-  itemReportId      String     @map("item_report_id") @db.Uuid
-  claimantId        String     @map("claimant_id") @db.Uuid
-  ownerConfirmedAt  DateTime?  @map("owner_confirmed_at") @db.Timestamptz(6)
-  claimantConfirmedAt DateTime? @map("claimant_confirmed_at") @db.Timestamptz(6)
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type                ClaimType
+  message             String      @db.Text
+  proofDetails        String?     @map("proof_details") @db.Text
+  status              ClaimStatus @default(PENDING)
+  itemReportId        String      @map("item_report_id") @db.Uuid
+  claimantId          String      @map("claimant_id") @db.Uuid
+  ownerConfirmedAt    DateTime?   @map("owner_confirmed_at") @db.Timestamptz(6)
+  claimantConfirmedAt DateTime?   @map("claimant_confirmed_at") @db.Timestamptz(6)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   claimant   User       @relation("Claimant", fields: [claimantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([itemReportId, status, createdAt(sort: Desc)], map: "claims_report_status_created_idx")
   @@index([claimantId, createdAt(sort: Desc)], map: "claims_claimant_created_idx")
-  @@unique([itemReportId], where: { status: ACCEPTED }, map: "claims_one_active_accepted_per_report_uk")
   @@map("claims")
 }
 
 model ContentFlag {
-  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  reporterId  String    @map("reporter_id") @db.Uuid
-  itemReportId String   @map("item_report_id") @db.Uuid
-  reason      FlagReason
-  details     String?   @db.Text
-  status      FlagStatus @default(PENDING)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId   String    @map("reporter_id") @db.Uuid
+  itemReportId String    @map("item_report_id") @db.Uuid
+  reason       FlagReason
+  details      String?   @db.Text
+  status       FlagStatus @default(PENDING)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   reporter   User       @relation("FlagReporter", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)

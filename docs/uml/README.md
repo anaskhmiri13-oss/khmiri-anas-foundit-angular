@@ -1,71 +1,64 @@
-# Diagrammes UML — FoundIt AI
+# Diagrammes UML — FoundIt
 
-Les diagrammes sont maintenus sous forme de fichiers PlantUML (`.puml`) afin de rester modifiables et versionnables. Ils sont dérivés du cahier des charges FoundIt AI v1.2 validé le 27/11/2026.
+Les diagrammes sont maintenus en fichiers PlantUML (`.puml`) éditables et versionnables. Cette documentation décrit la version actuellement livrée : Angular, API Express + TypeScript et PostgreSQL via Prisma.
+
+## Périmètre fonctionnel représenté
+
+- Inscription, connexion, restauration de session et déconnexion.
+- Consultation, recherche et filtrage des signalements publics.
+- Création de signalements LOST et FOUND.
+- Modification et suppression logique d'un signalement par son propriétaire ou ADMIN.
+- Gestion API des catégories, réservée à ADMIN pour les écritures.
+- Changement du statut de modération par ADMIN via l'endpoint disponible.
+
+Les demandes Claim, les signalements ContentFlag et le matching IA ne sont pas des parcours actifs de cette version.
 
 ## Diagrammes de cas d'utilisation
 
 | Fichier | Contenu |
 |---|---|
-| [foundit_use_case_global.puml](foundit_use_case_global.puml) | Vue globale : visiteur, membre, administrateur, fonctionnalités principales et consultation des suggestions IA. |
-| [foundit_use_case_member.puml](foundit_use_case_member.puml) | Détail des parcours du membre : compte, annonces, matching bilingue FoundIt AI, demandes et restitution. |
-| [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Détail des opérations d'administration : utilisateurs, modération, catégories et signalements. |
+| [foundit_use_case_global.puml](foundit_use_case_global.puml) | Acteurs Visiteur, Membre et Administrateur ; fonctionnalités publiques, CRUD des signalements et opérations admin disponibles par API. |
+| [foundit_use_case_member.puml](foundit_use_case_member.puml) | Déconnexion, création LOST/FOUND, modification et suppression de son propre signalement. |
+| [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Gestion des catégories et mise à jour du statut de modération via API. |
 
-## Représentation de FoundIt AI
-
-- Le membre peut demander des suggestions pour l'une de ses annonces approuvées et non résolues.
-- Les annonces candidates sont de type opposé (LOST/FOUND), approuvées et non résolues.
-- Le matching analyse les titres et descriptions en français et en anglais, puis classe au maximum cinq suggestions.
-- Le score est un indice de similarité sémantique et non une probabilité de propriété ou une preuve.
-- Le microservice Python/FastAPI est un composant interne ; il n'est donc pas représenté comme un acteur externe UML.
-- La décision de contacter un autre membre et la confirmation de restitution restent humaines.
-- L'IA n'approuve, ne rejette et ne modère aucune annonce.
-
-## Conventions retenues
-
-- `Visiteur` représente les fonctionnalités publiques.
-- `Membre (MEMBER)` hérite des fonctionnalités publiques.
-- `Administrateur (ADMIN)` hérite des fonctionnalités du membre.
-- Les relations `<<extend>>` représentent des comportements optionnels déclenchés dans certains scénarios.
-- Les relations `<<include>>` indiquent les sous-comportements obligatoires du parcours de matching détaillé.
-- Les spécialisations de cas d'utilisation représentent les variantes LOST/FOUND et OWNER_CLAIM/FINDER_SIGNAL.
-- Les notes précisent les préconditions et règles métier qui ne doivent pas être interprétées comme de simples relations entre cas.
+**Limite UI :** les opérations d'administration existent dans l'API, mais l'interface d'administration Angular n'est pas livrée dans cette version.
 
 ## Diagramme de classes
 
 | Fichier | Contenu |
 |---|---|
-| [foundit_class_diagram.puml](foundit_class_diagram.puml) | Cinq entités métier et neuf énumérations, complétées par les services de matching, le client interne et les DTO temporaires. |
-| [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Dictionnaire des classes, flux IA, cardinalités, règles métier et décisions réservées au modèle relationnel. |
+| [foundit_class_diagram.puml](foundit_class_diagram.puml) | Modèles actifs User, Category et ItemReport ; modèles hérités Claim et ContentFlag séparés visuellement. |
+| [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Attributs, énumérations, cardinalités, routes actives et statut des modèles hérités. |
 
-Les classes `MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` sont des DTO non persistés. Aucune nouvelle table PostgreSQL n'est créée pour les scores ou suggestions dans la V1.2.
+Le diagramme reflète le schéma Prisma réel. Claim et ContentFlag restent persistés dans le schéma et la migration SQL, mais leurs routes ne sont pas enregistrées dans `backend/src/app.ts`.
 
-## Modèle relationnel
-
-Le modèle PostgreSQL et son mapping Prisma sont documentés dans [`../database/foundit_relational_model.md`](../database/foundit_relational_model.md). Le diagramme de classes définit les entités et les services ; le modèle relationnel fixe les types SQL, clés étrangères, contraintes et index.
-
-## Diagrammes de séquence
+## Diagrammes de séquence actifs
 
 | Fichier | Scénario |
 |---|---|
-| [foundit_sequence_authentication.puml](foundit_sequence_authentication.puml) | Inscription et connexion, unicité de l'e-mail, hachage du mot de passe, compte suspendu et JWT. |
-| [foundit_sequence_publish_report.puml](foundit_sequence_publish_report.puml) | Publication d'une annonce LOST ou FOUND et création au statut PENDING. |
-| [foundit_sequence_public_search.puml](foundit_sequence_public_search.puml) | Recherche, filtres, pagination et consultation publique d'une annonce. |
-| [foundit_sequence_create_claim.puml](foundit_sequence_create_claim.puml) | Création d'une demande, contrôles d'éligibilité et protection des preuves privées. |
-| [foundit_sequence_claim_resolution.puml](foundit_sequence_claim_resolution.puml) | Acceptation/refus, verrou transactionnel, double confirmation et restitution. |
-| [foundit_sequence_admin_moderation.puml](foundit_sequence_admin_moderation.puml) | File de modération, approbation, rejet et retrait logique. |
-| [foundit_sequence_ai_matching.puml](foundit_sequence_ai_matching.puml) | Sélection des candidates, appel FastAPI, encodeur multilingue, Top 5 et indisponibilité IA. |
+| [foundit_sequence_authentication.puml](foundit_sequence_authentication.puml) | Inscription, connexion, restauration de session et déconnexion. |
+| [foundit_sequence_publish_report.puml](foundit_sequence_publish_report.puml) | Création d'un signalement et statuts initiaux PENDING / OPEN. |
+| [foundit_sequence_public_search.puml](foundit_sequence_public_search.puml) | Recherche avec filtres réels, pagination de réponse et détail public. |
+| [foundit_sequence_update_delete_report.puml](foundit_sequence_update_delete_report.puml) | Modification, retour à PENDING et suppression logique. |
+| [foundit_sequence_category_management.puml](foundit_sequence_category_management.puml) | Création, modification, activation/désactivation et suppression conditionnelle d'une catégorie. |
+| [foundit_sequence_admin_moderation.puml](foundit_sequence_admin_moderation.puml) | Mise à jour du statut PENDING / APPROVED / REJECTED par ADMIN. |
 
-Voir les [notes de conception des séquences](foundit_sequence_diagrams_notes.md) pour les règles, les endpoints indicatifs et les hypothèses restant à préciser.
+Voir [les notes des séquences](foundit_sequence_diagrams_notes.md) pour les permissions et limites connues des endpoints.
 
-## Prévisualisation et export
+## Scénarios historiques conservés
 
-Dans VS Code :
+Les trois fichiers ci-dessous restent présents pour conserver la trace des propositions antérieures. Leur contenu les marque explicitement comme archivés :
 
-1. Installer l'extension PlantUML.
-2. Ouvrir un fichier `.puml`.
-3. Exécuter `PlantUML: Preview Current Diagram` depuis la palette de commandes.
-4. Vérifier la lisibilité complète du diagramme.
-5. Exécuter `PlantUML: Export Current Diagram` et choisir SVG ; produire également un PNG pour la consultation.
-6. Enregistrer les exports à côté des sources, avec le même nom de base.
+- [foundit_sequence_create_claim.puml](foundit_sequence_create_claim.puml)
+- [foundit_sequence_claim_resolution.puml](foundit_sequence_claim_resolution.puml)
+- [foundit_sequence_ai_matching.puml](foundit_sequence_ai_matching.puml)
 
-Les exports SVG/PNG seront ajoutés au dépôt après vérification du rendu local.
+Ils ne sont pas inclus dans la liste des séquences actives.
+
+## Modèle relationnel
+
+Le modèle relationnel et son mapping Prisma sont documentés dans [`../database/README.md`](../database/README.md). Les diagrammes UML fonctionnels décrivent les parcours de l'application ; le modèle relationnel conserve aussi les modèles hérités encore présents dans PostgreSQL.
+
+## Prévisualisation
+
+Dans VS Code, ouvrir un fichier `.puml`, puis lancer `PlantUML: Preview Current Diagram`. Vérifier visuellement chaque diagramme avant d'exporter en SVG/PNG. La mise à jour distante des sources ne remplace pas cette vérification du rendu.
