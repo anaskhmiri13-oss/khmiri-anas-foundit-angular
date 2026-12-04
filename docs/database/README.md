@@ -1,15 +1,25 @@
-# Base de données — FoundIt AI
+# Base de données — FoundIt
 
-Cette documentation décrit le modèle relationnel proposé à partir du diagramme de classes validé et du cahier des charges FoundIt AI v1.2.
+Cette documentation décrit le schéma réellement utilisé par le backend Express + Prisma et sa migration PostgreSQL initiale.
 
-## Livrables
+## Source de vérité
 
 | Fichier | Rôle |
 |---|---|
-| [foundit_relational_model.puml](foundit_relational_model.puml) | Diagramme des cinq tables, clés primaires, clés étrangères et cardinalités. |
-| [foundit_relational_model.md](foundit_relational_model.md) | Dictionnaire de données, choix SQL, contraintes métier, index et décisions restant à confirmer. |
-| [foundit_postgresql_schema.sql](foundit_postgresql_schema.sql) | DDL PostgreSQL initial : enums, tables, clés étrangères, checks, index et triggers. |
-| [foundit_prisma_schema.prisma](foundit_prisma_schema.prisma) | Mapping Prisma correspondant au DDL. Brouillon conservé dans la documentation avant initialisation du backend. |
+| [`../../backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) | Schéma Prisma utilisé par le backend. |
+| [`../../backend/prisma/migrations/20261130000000_init/migration.sql`](../../backend/prisma/migrations/20261130000000_init/migration.sql) | Migration SQL initiale, référence pour les contraintes CHECK, triggers et index partiel. |
+| [`foundit_prisma_schema.prisma`](foundit_prisma_schema.prisma) | Miroir documentaire du schéma Prisma backend ; ce n'est pas le fichier à modifier pour changer le modèle applicatif. |
+| [`foundit_postgresql_schema.sql`](foundit_postgresql_schema.sql) | Copie documentaire du DDL de la migration initiale du backend. |
+| [`foundit_relational_model.md`](foundit_relational_model.md) | Dictionnaire de données, cardinalités, index, contraintes et statut des tables. |
+| [`foundit_relational_model.puml`](foundit_relational_model.puml) | Diagramme relationnel des cinq tables et de leurs clés étrangères. |
+
+## Statut fonctionnel des tables
+
+Le schéma physique contient cinq tables : `users`, `categories`, `item_reports`, `claims` et `content_flags`.
+
+Dans l'API Express actuelle, les fonctionnalités actives s'appuient sur `users`, `categories` et `item_reports`. Les modèles `Claim` et `ContentFlag` sont toujours présents dans Prisma et la migration SQL, mais leurs routes ne sont pas enregistrées dans `backend/src/app.ts`. Ils sont donc documentés comme modèles hérités, non comme fonctionnalités applicatives disponibles.
+
+Le matching IA ne possède ni endpoint actif ni table dans ce schéma.
 
 ## Prévisualisation du diagramme
 
@@ -17,9 +27,9 @@ Dans VS Code, ouvrir `foundit_relational_model.puml`, puis lancer `PlantUML: Pre
 
 ## Ordre de lecture conseillé
 
-1. Lire le dictionnaire relationnel pour comprendre les décisions.
-2. Examiner le diagramme pour voir les cardinalités et les clés.
-3. Lire le DDL SQL pour les contraintes réellement appliquées par PostgreSQL.
-4. Comparer le mapping Prisma avec les tables SQL.
+1. Lire le dictionnaire relationnel pour comprendre les tables et leurs contraintes.
+2. Examiner le diagramme pour visualiser les clés étrangères et cardinalités.
+3. Comparer le miroir Prisma avec `backend/prisma/schema.prisma`.
+4. Consulter le SQL documentaire puis la migration active pour vérifier les contraintes physiques.
 
-**Important :** ces fichiers sont des livrables de conception. Ils ne sont pas encore appliqués à une base de données du projet, et le fichier Prisma n'a pas encore été placé dans `backend/prisma/schema.prisma`.
+**Important :** ne pas exécuter le fichier SQL documentaire comme une migration supplémentaire. La migration située dans `backend/prisma/migrations/` est la référence utilisée par le projet.

@@ -1,100 +1,27 @@
 @startuml
-title FoundIt AI — Séquence de matching sémantique bilingue
-autonumber
+title FoundIt — Scénario historique archivé : matching IA
 skinparam shadowing false
-skinparam sequenceMessageAlign center
-skinparam responseMessageBelowArrow true
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
 
-actor "Membre propriétaire" as Member
-boundary "Interface Angular" as UI
-control "API Express\nMatchingController" as API
-control "MatchingService" as Matching
-database "PostgreSQL" as DB
-control "AiMatchingClient" as Client
-participant "FastAPI\n/matching/rank" as AI
-control "TextMatchingService" as TextService
-participant "Encodeur multilingue\nPyTorch / Sentence Transformers" as Model
+note as Archive
+  SCÉNARIO DE CONCEPTION ARCHIVÉ — NON IMPLÉMENTÉ
 
-Member -> UI : Demander les suggestions\npour une annonce personnelle
-UI -> API : GET /api/reports/:id/matches\nAuthorization: Bearer JWT
-activate API
-API -> Matching : getSuggestions(memberId, reportId)
-activate Matching
-Matching -> Matching : Vérifier le membre actif
-Matching -> DB : SELECT annonce source + auteur
-activate DB
-DB --> Matching : ItemReport source
+  Ce fichier est conservé pour préserver
+  l'historique documentaire du projet.
 
-alt Session invalide ou compte suspendu
-  Matching --> API : 401 / 403
-  API --> UI : Accès refusé
-  UI --> Member : Demander une reconnexion ou afficher le refus
-else Annonce inexistante, non propriétaire,\nnon APPROVED, RESOLVED ou supprimée
-  Matching --> API : REPORT_NOT_ELIGIBLE
-  API --> UI : 403 / 404 / 409
-  UI --> Member : Indiquer que les suggestions ne sont pas disponibles
-else Annonce source éligible
-  Matching -> DB : SELECT candidates\n(type opposé, APPROVED, non RESOLVED,\nnon supprimées, source exclue)
-  DB --> Matching : Candidates publiques
+  Aucun endpoint /api/reports/:id/matches
+  n'est enregistré dans backend/src/app.ts.
+  Aucun microservice Python / FastAPI,
+  modèle PyTorch ou client de matching
+  n'est présent dans l'API active.
 
-  alt Aucune candidate éligible
-    Matching --> API : Liste de suggestions vide
-    API --> UI : 200 OK + matches=[]
-    UI --> Member : Aucun résultat potentiel trouvé
-  else Candidates disponibles
-    Matching -> Client : rank(source, candidates, topK=5)
-    Client -> Client : Construire DTO avec titres\net descriptions uniquement
-    Client -> AI : POST /matching/rank\n(réseau Docker interne)
-
-    alt Service IA disponible
-      activate AI
-      AI -> TextService : rank(request)
-      activate TextService
-      TextService -> Model : encode(source + candidates)
-      activate Model
-      Model --> TextService : Sentence embeddings
-      deactivate Model
-      TextService -> TextService : Calculer similarités cosinus\net classer les candidates
-      TextService --> AI : Top 5 (reportId, rank, score)
-      deactivate TextService
-      AI --> Client : 200 OK + suggestions
-      deactivate AI
-      Client --> Matching : Suggestions classées
-      Matching -> DB : Charger les champs publics des\nannonces candidates retenues
-      DB --> Matching : Détails publics
-      Matching --> API : Top 5 avec rang et score
-      API --> UI : 200 OK + matches
-      UI --> Member : Afficher les correspondances potentielles
-    else Service IA indisponible ou délai dépassé
-      Client --> Matching : AI_SERVICE_UNAVAILABLE
-      Matching --> API : Erreur de dépendance
-      API --> UI : 503 Service Unavailable\n(code MATCHING_SERVICE_UNAVAILABLE)
-      UI --> Member : Afficher une indisponibilité temporaire\net proposer la recherche classique
-    end
-  end
-end
-deactivate DB
-deactivate Matching
-deactivate API
-
-note over Matching,DB
-  Express reste responsable de l'authentification,
-  de la propriété et de la sélection des candidates.
-  Le service IA ne reçoit que les titres et descriptions :
-  pas d'images, de téléphone, de preuve ou de Claim.
+  La recherche actuellement livrée est une
+  recherche classique par q, type, categoryId,
+  country et city via GET /api/reports.
+  Voir foundit_sequence_public_search.puml.
 end note
 
-note over AI,Model
-  Le modèle est pré-entraîné puis adapté
-  avec PyTorch. Le même encodeur traite le français
-  et l'anglais. Le score est une similarité cosinus,
-  pas une probabilité ni une preuve.
-end note
-
-note over Member,UI
-  Les suggestions sont informatives.
-  Le membre décide lui-même d'envoyer
-  une demande de mise en relation.
-  Une panne IA ne bloque pas la recherche classique.
-end note
 @enduml

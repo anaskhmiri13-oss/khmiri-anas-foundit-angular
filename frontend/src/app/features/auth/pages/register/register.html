@@ -1,0 +1,115 @@
+<section class="auth-page">
+  <div class="auth-page__heading">
+    <span class="auth-page__eyebrow">REJOINDRE LA COMMUNAUTÉ</span>
+    <h1>Créer un <span>compte</span></h1>
+    <p>Signalez un objet perdu ou aidez quelqu'un à retrouver le sien.</p>
+  </div>
+
+  <div class="auth-card">
+    @if (submitted(); as account) {
+      <div class="auth-notice">
+        <span class="auth-notice__icon">🎉</span>
+        <strong>Compte créé, {{ account.fullName }}.</strong>
+        <p>
+          Le compte {{ account.email }} a été enregistré avec le rôle MEMBER.
+          Connectez-vous pour publier votre première annonce.
+        </p>
+        <a routerLink="/login">Se connecter</a>
+      </div>
+    } @else {
+      @if (error()) {
+        <div class="auth-form__error">{{ error() }}</div>
+      }
+
+      <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+        <label>
+          <span>Nom complet</span>
+          <input
+            type="text"
+            formControlName="fullName"
+            placeholder="Votre nom et prénom"
+            autocomplete="name"
+          />
+          @if (form.controls.fullName.invalid && form.controls.fullName.touched) {
+            <small>Saisissez un nom d'au moins 2 caractères.</small>
+          }
+        </label>
+
+        <label>
+          <span>Adresse e-mail</span>
+          <input
+            type="email"
+            formControlName="email"
+            placeholder="vous@exemple.com"
+            autocomplete="email"
+          />
+          @if (form.controls.email.invalid && form.controls.email.touched) {
+            <small>Saisissez une adresse e-mail valide.</small>
+          }
+        </label>
+
+        <label>
+          <span>Téléphone (facultatif)</span>
+          <input
+            type="tel"
+            formControlName="phone"
+            placeholder="00 000 000 000"
+            autocomplete="tel"
+          />
+          @if (form.controls.phone.invalid && form.controls.phone.touched) {
+            <small>Le numéro ne doit pas dépasser 30 caractères.</small>
+          }
+        </label>
+
+        <label>
+          <span>Mot de passe</span>
+          <input
+            type="password"
+            formControlName="password"
+            placeholder="8 caractères minimum"
+            autocomplete="new-password"
+          />
+          @if (
+            form.controls.password.invalid && form.controls.password.touched
+          ) {
+            <small>Le mot de passe doit contenir au moins 8 caractères.</small>
+          }
+        </label>
+
+        <label>
+          <span>Confirmer le mot de passe</span>
+          <input
+            type="password"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+          />
+          @if (
+            form.controls.confirmPassword.invalid &&
+            form.controls.confirmPassword.touched
+          ) {
+            <small>La confirmation est obligatoire.</small>
+          }
+        </label>
+
+        @if (
+          form.hasError('passwordsMatch') &&
+          (form.controls.password.touched || form.controls.confirmPassword.touched)
+        ) {
+          <small class="auth-form__error">
+            Les deux mots de passe ne correspondent pas.
+          </small>
+        }
+
+        <div class="auth-form__actions">
+          <button type="submit" [disabled]="loading()">
+            {{ loading() ? 'Création…' : 'Créer mon compte →' }}
+          </button>
+        </div>
+      </form>
+    }
+  </div>
+
+  <p class="auth-page__footer">
+    Déjà inscrit ? <a routerLink="/login">Connectez-vous</a>
+  </p>
+</section>

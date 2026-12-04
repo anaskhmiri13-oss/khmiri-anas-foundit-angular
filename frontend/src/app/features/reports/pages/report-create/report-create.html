@@ -1,0 +1,132 @@
+<section class="create-page">
+  <div class="create-page__heading">
+    <span class="create-page__eyebrow">COMMUNAUTÉ</span>
+    <h1>{{ isEditing() ? 'Modifier une' : 'Publier une' }} <span>annonce</span></h1>
+    <p>
+      Décrivez l'objet perdu ou trouvé. Votre annonce sera vérifiée avant d'être
+      visible par la communauté.
+    </p>
+  </div>
+
+  @if (submittedReport(); as report) {
+    <div class="success-card">
+      <span class="success-card__icon">✅</span>
+      <h2>{{ isEditing() ? 'Annonce modifiée' : 'Annonce publiée' }}</h2>
+      @if (report.moderationStatus === 'APPROVED') {
+        <p>
+          « {{ report.title }} » est enregistrée avec le statut APPROVED et visible immédiatement dans la recherche publique.
+        </p>
+      } @else {
+        <p>
+          « {{ report.title }} » est enregistrée avec le statut {{ report.moderationStatus }} et n'est pas actuellement visible dans la recherche publique.
+        </p>
+      }
+      <div class="success-card__actions">
+        @if (!isEditing()) {
+          <button type="button" (click)="reset()">Créer une autre annonce</button>
+        }
+        <a routerLink="/search">Voir les annonces</a>
+      </div>
+    </div>
+  } @else {
+    @if (error()) {
+      <div class="create-page__error">{{ error() }}</div>
+    }
+
+    @if (loading()) {
+      <div class="create-page__error">Chargement de l'annonce…</div>
+    } @else if (canEdit()) {
+      <form class="create-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <div class="create-form__row">
+        <label>
+          <span>Type d'annonce</span>
+          <select formControlName="type">
+            <option value="LOST">Objet perdu</option>
+            <option value="FOUND">Objet trouvé</option>
+          </select>
+        </label>
+
+        <label>
+          <span>Catégorie</span>
+          <select formControlName="categoryId">
+            <option value="">Choisir une catégorie</option>
+            @for (category of categories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select>
+          @if (form.controls.categoryId.invalid && form.controls.categoryId.touched) {
+            <small>La catégorie est obligatoire.</small>
+          }
+        </label>
+      </div>
+
+      <label>
+        <span>Titre</span>
+        <input
+          type="text"
+          formControlName="title"
+          placeholder="Ex. : iPhone 14 Pro noir"
+        />
+        @if (form.controls.title.invalid && form.controls.title.touched) {
+          <small>Le titre doit contenir au moins 5 caractères.</small>
+        }
+      </label>
+
+      <label>
+        <span>Description</span>
+        <textarea
+          formControlName="description"
+          rows="4"
+          placeholder="Décrivez l'objet, son apparence, les circonstances..."
+        ></textarea>
+        @if (
+          form.controls.description.invalid && form.controls.description.touched
+        ) {
+          <small>La description doit contenir au moins 10 caractères.</small>
+        }
+      </label>
+
+      <div class="create-form__row">
+        <label>
+          <span>Pays</span>
+          <input type="text" formControlName="country" />
+        </label>
+
+        <label>
+          <span>Ville</span>
+          <input type="text" formControlName="city" placeholder="Ex. : Tunis" />
+          @if (form.controls.city.invalid && form.controls.city.touched) {
+            <small>La ville est obligatoire.</small>
+          }
+        </label>
+      </div>
+
+      <label>
+        <span>Précision sur le lieu (facultatif)</span>
+        <input
+          type="text"
+          formControlName="locationDetail"
+          placeholder="Ex. : près de la bibliothèque"
+        />
+      </label>
+
+      <div class="create-form__row">
+        <label>
+          <span>Date de perte / découverte</span>
+          <input type="date" formControlName="date" />
+          @if (form.controls.date.invalid && form.controls.date.touched) {
+            <small>Choisissez une date valide, pas dans le futur.</small>
+          }
+        </label>
+      </div>
+
+      <div class="create-form__actions">
+        <a routerLink="/search">Annuler</a>
+        <button type="submit" [disabled]="saving()">
+          {{ saving() ? 'Enregistrement…' : (isEditing() ? 'Enregistrer les modifications' : 'Valider l’annonce') }}
+        </button>
+      </div>
+      </form>
+    }
+  }
+</section>

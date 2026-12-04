@@ -1,0 +1,137 @@
+
+<section class="search-page">
+
+  <!-- Page heading -->
+  <div class="search-page__heading">
+    <div>
+      <span class="search-page__eyebrow">EXPLORER LA COMMUNAUTÉ</span>
+      <h1>Retrouvons vos objets <span>ensemble.</span></h1>
+      <p>Recherchez parmi les annonces publiées par notre communauté.</p>
+    </div>
+  </div>
+
+  <!-- Search and filters -->
+  <div class="search-panel">
+
+    <div class="search-panel__input">
+      <span class="search-panel__icon">⌕</span>
+      <input
+        type="search"
+        placeholder="Rechercher un objet, une description ou un lieu..."
+        aria-label="Rechercher une annonce"
+        [value]="searchQuery()"
+        (input)="updateSearchQuery($event)"
+      />
+    </div>
+
+    <div class="search-panel__filters">
+
+      <div class="search-panel__filter">
+        <label for="report-type">Type d'annonce</label>
+        <select
+          id="report-type"
+          [value]="selectedType()"
+          (change)="updateType($event)"
+        >
+          <option value="ALL">Tous les types</option>
+          <option value="LOST">Objets perdus</option>
+          <option value="FOUND">Objets trouvés</option>
+        </select>
+      </div>
+
+      <div class="search-panel__filter">
+        <label for="report-category">Catégorie</label>
+        <select
+          id="report-category"
+          [value]="selectedCategory()"
+          (change)="updateCategory($event)"
+        >
+          <option value="ALL">Toutes les catégories</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="search-panel__filter">
+        <label for="report-country">Pays</label>
+        <input
+          id="report-country"
+          type="text"
+          placeholder="Ex. : Tunisie"
+          [value]="selectedCountry()"
+          (input)="updateCountry($event)"
+        />
+      </div>
+
+      <div class="search-panel__filter">
+        <label for="report-city">Ville</label>
+        <input
+          id="report-city"
+          type="text"
+          placeholder="Ex. : Tunis"
+          [value]="selectedCity()"
+          (input)="updateCity($event)"
+        />
+      </div>
+
+      <button
+        type="button"
+        class="search-panel__reset"
+        (click)="resetFilters()"
+      >
+        Réinitialiser
+      </button>
+
+    </div>
+  </div>
+
+  <!-- Results heading -->
+  <div class="results-heading">
+    <div>
+      <h2>Annonces récentes</h2>
+      <p>{{ total() }} résultat(s) trouvé(s)</p>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="empty-state">
+      <span class="empty-state__icon">⚠️</span>
+      <h3>Recherche impossible</h3>
+      <p>{{ error() }}</p>
+    </div>
+  } @else if (loading()) {
+    <div class="empty-state">
+      <span class="empty-state__icon">⏳</span>
+      <h3>Chargement des annonces…</h3>
+    </div>
+  } @else if (reports().length > 0) {
+
+    <div class="reports-grid">
+
+      @for (report of reports(); track report.id) {
+        <app-report-card
+          [report]="report"
+          [categoryName]="categoryName(report.categoryId)"
+          (detailsClick)="onReportDetails($event)"
+        />
+      }
+
+    </div>
+
+  } @else {
+
+    <div class="empty-state">
+      <span class="empty-state__icon">🔎</span>
+      <h3>Aucune annonce trouvée</h3>
+      <p>
+        Essayez de modifier votre recherche ou de réinitialiser les filtres.
+      </p>
+      <button type="button" (click)="resetFilters()">
+        Effacer les filtres
+      </button>
+    </div>
+
+  }
+
+</section>

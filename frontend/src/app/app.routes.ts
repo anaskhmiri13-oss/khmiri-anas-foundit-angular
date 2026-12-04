@@ -1,0 +1,77 @@
+
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth.guard';
+import { adminGuard } from './core/admin.guard';
+
+export const routes: Routes = [
+  {
+    path: '',
+    loadComponent: () =>
+      import('./layouts/public-layout/public-layout').then(
+        (m) => m.PublicLayout
+      ),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/home/pages/home/home').then(
+            (m) => m.Home
+          ),
+      },
+      {
+        path: 'search',
+        loadComponent: () =>
+          import('./features/search/pages/search/search').then(
+            (m) => m.Search
+          ),
+      },
+      {
+        path: 'admin/categories',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/admin/pages/categories/categories').then(
+            (m) => m.AdminCategories
+          ),
+      },
+      {
+        path: 'reports/create',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/reports/pages/report-create/report-create').then(
+            (m) => m.ReportCreate
+          ),
+      },
+      {
+        path: 'reports/:id/edit',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/reports/pages/report-create/report-create').then(
+            (m) => m.ReportCreate
+          ),
+      },
+      {
+        path: 'reports/:id',
+        loadComponent: () =>
+          import('./features/reports/pages/report-detail/report-detail').then(
+            (m) => m.ReportDetail
+          ),
+      },
+      {
+        path: 'login',
+        loadComponent: () =>
+          import('./features/auth/pages/login/login').then((m) => m.Login),
+      },
+      {
+        path: 'register',
+        loadComponent: () =>
+          import('./features/auth/pages/register/register').then(
+            (m) => m.Register
+          ),
+      },
+    ],
+  },
+  {
+    path: '**',
+    redirectTo: '',
+  },
+];

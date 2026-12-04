@@ -1,0 +1,53 @@
+<section class="auth-page">
+  <div class="auth-page__heading">
+    <span class="auth-page__eyebrow">FOUNDIT AI</span>
+    <h1>Bon <span>retour</span></h1>
+    <p>Connectez-vous pour retrouver vos objets.</p>
+  </div>
+
+  <div class="auth-card">
+    @if (error()) {
+      <div class="auth-form__error">{{ error() }}</div>
+    }
+
+    <form class="auth-form" [formGroup]="form" (ngSubmit)="onSubmit()">
+      <label>
+        <span>Adresse e-mail</span>
+        <input
+          type="email"
+          formControlName="email"
+          placeholder="vous@exemple.com"
+          autocomplete="email"
+        />
+        @if (form.controls.email.invalid && form.controls.email.touched) {
+          <small>Saisissez une adresse e-mail valide.</small>
+        }
+      </label>
+
+      <label>
+        <span>Mot de passe</span>
+        <input
+          type="password"
+          formControlName="password"
+          placeholder="8 caractères minimum"
+          autocomplete="current-password"
+        />
+        @if (
+          form.controls.password.invalid && form.controls.password.touched
+        ) {
+          <small>Le mot de passe doit contenir au moins 8 caractères.</small>
+        }
+      </label>
+
+      <div class="auth-form__actions">
+        <button type="submit" [disabled]="loading()">
+          {{ loading() ? 'Connexion…' : 'Se connecter →' }}
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <p class="auth-page__footer">
+    Pas encore de compte ? <a routerLink="/register">Inscrivez-vous</a>
+  </p>
+</section>

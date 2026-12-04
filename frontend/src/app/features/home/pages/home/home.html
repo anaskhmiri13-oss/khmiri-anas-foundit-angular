@@ -1,0 +1,105 @@
+<section class="home-page">
+
+  <!-- Hero section -->
+  <section class="hero">
+    <div class="hero__content">
+      <span class="hero__badge">FOUNDIT AI · RETROUVAILLES INTELLIGENTES</span>
+
+      <h1>
+        Un objet perdu ?
+        <span>Retrouvons-le ensemble.</span>
+      </h1>
+
+      <p>
+        Une plateforme intelligente pour retrouver vos objets perdus
+        et aider les autres à retrouver les leurs.
+      </p>
+
+      <!-- Search form -->
+      <form class="search-form" (submit)="$event.preventDefault(); onSearch()">
+        <div class="search-form__input">
+          <span>⌕</span>
+          <input
+            type="search"
+            name="search"
+            placeholder="Que recherchez-vous ?"
+            [(ngModel)]="searchQuery"
+          />
+        </div>
+
+        <select
+          name="category"
+          [(ngModel)]="selectedCategory"
+          aria-label="Choisir une catégorie"
+        >
+          <option value="ALL">Toutes les catégories</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+
+        <button type="submit">Rechercher →</button>
+      </form>
+
+      <div class="hero__quick-links">
+        <span>Recherches populaires :</span>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Téléphone' }">
+          Téléphone
+        </a>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Clés' }">Clés</a>
+        <a [routerLink]="['/search']" [queryParams]="{ q: 'Portefeuille' }">
+          Portefeuille
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Statistics -->
+  <section class="statistics">
+    @for (stat of statistics; track stat.label) {
+      <article class="stat-card">
+        <span class="stat-card__icon">{{ stat.icon }}</span>
+        <div>
+          <h2>{{ stat.value }}</h2>
+          <p>{{ stat.label }}</p>
+        </div>
+      </article>
+    }
+  </section>
+
+  <!-- Recent announcements -->
+  <section class="recent-reports">
+    <div class="section-heading">
+      <div>
+        <span class="section-heading__eyebrow">COMMUNAUTÉ</span>
+        <h2>Dernières annonces</h2>
+        <p>Découvrez les objets récemment signalés.</p>
+      </div>
+
+      <a routerLink="/search">Voir toutes les annonces →</a>
+    </div>
+
+    @if (error()) {
+      <p class="recent-reports__message recent-reports__message--error">
+        {{ error() }}
+      </p>
+    } @else if (loading()) {
+      <p class="recent-reports__message">Chargement des annonces…</p>
+    } @else {
+      <div class="recent-grid">
+        @for (report of recentReports(); track report.id) {
+          <app-report-card
+            [report]="report"
+            [categoryName]="categoryName(report.categoryId)"
+            (detailsClick)="onReportDetails($event)"
+          />
+        } @empty {
+          <p class="recent-reports__message">
+            Aucune annonce publiée pour le moment.
+          </p>
+        }
+      </div>
+    }
+  </section>
+
+</section>

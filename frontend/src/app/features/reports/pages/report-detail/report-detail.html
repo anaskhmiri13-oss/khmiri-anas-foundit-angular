@@ -1,0 +1,83 @@
+<section class="report-detail-page">
+  <a class="report-detail-page__back" routerLink="/search">
+    ← Retour aux annonces
+  </a>
+
+  @if (error()) {
+    <div class="detail-empty">
+      <span>⚠️</span>
+      <h1>Annonce indisponible</h1>
+      <p>{{ error() }}</p>
+      <a routerLink="/search">Voir toutes les annonces</a>
+    </div>
+  } @else if (loading()) {
+    <div class="detail-empty">
+      <span>⏳</span>
+      <h1>Chargement…</h1>
+    </div>
+  } @else if (report(); as report) {
+    <article class="detail-card">
+      <div class="detail-card__visual">
+        <span class="detail-card__icon">{{ icon(report.type) }}</span>
+        <span
+          class="detail-card__badge"
+          [class.detail-card__badge--lost]="report.type === 'LOST'"
+          [class.detail-card__badge--found]="report.type === 'FOUND'"
+        >
+          {{ report.type === 'LOST' ? 'Objet perdu' : 'Objet trouvé' }}
+        </span>
+      </div>
+
+      <div class="detail-card__body">
+        <span class="detail-card__eyebrow">
+          {{ categoryName(report.categoryId) }}
+        </span>
+        <h1>{{ report.title }}</h1>
+        @if (canManage()) {
+          <div class="detail-card__actions">
+            <a [routerLink]="['/reports', report.id, 'edit']">Modifier</a>
+            <button type="button" [disabled]="deleting()" (click)="deleteReport()">
+              {{ deleting() ? 'Suppression…' : 'Supprimer' }}
+            </button>
+          </div>
+          @if (deleteError()) {
+            <p class="detail-card__error" role="alert">{{ deleteError() }}</p>
+          }
+        }
+        <p class="detail-card__description">{{ report.description }}</p>
+
+        <dl class="detail-card__meta">
+          <div>
+            <dt>Type</dt>
+            <dd>{{ report.type === 'LOST' ? 'Perdu' : 'Trouvé' }}</dd>
+          </div>
+          <div>
+            <dt>Lieu</dt>
+            <dd>{{ location(report) }}</dd>
+          </div>
+          <div>
+            <dt>Date</dt>
+            <dd>{{ date(report.itemDate) }}</dd>
+          </div>
+        </dl>
+
+        <div class="detail-card__notice">
+          Cette annonce est publiée par un membre de la communauté et a été
+          vérifiée par notre équipe. Les demandes de mise en relation seront
+          disponibles prochainement.
+        </div>
+
+        <a class="detail-card__cta" routerLink="/search">
+          Explorer les annonces
+        </a>
+      </div>
+    </article>
+  } @else {
+    <div class="detail-empty">
+      <span>🔎</span>
+      <h1>Annonce introuvable</h1>
+      <p>Cette annonce n'existe pas ou n'est plus disponible.</p>
+      <a routerLink="/search">Voir toutes les annonces</a>
+    </div>
+  }
+</section>

@@ -34,6 +34,7 @@ foundit/
 ├── backend/
 ├── ai-service/             # Service Python/FastAPI prévu pour FoundIt AI
 ├── docs/
+│   ├── api/
 │   ├── cahier-des-charges/
 │   ├── uml/
 │   └── database/
@@ -43,9 +44,13 @@ foundit/
 
 ## État du projet
 
-Le dépôt est en phase de conception. Le cahier des charges FoundIt AI v1.2 est la référence fonctionnelle validée. Les diagrammes UML, le modèle relationnel et les maquettes sont en cours d'alignement sur ce périmètre. Les applications Angular, Express et Python/FastAPI, les migrations PostgreSQL, les tests et les fichiers Docker seront ajoutés progressivement.
+Le cahier des charges FoundIt AI v1.2 reste la référence fonctionnelle validée.
 
-**Le projet n'est pas encore exécutable avec Docker Compose.** Le fichier `docker-compose.yml` sera finalisé lorsque les services frontend, backend et IA auront été initialisés et configurés.
+- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`. La recherche filtre par mot-clé, type, catégorie, pays et ville ; les nouvelles annonces sont publiées immédiatement avec le statut `APPROVED`.
+- **Backend Express** : MVP opérationnel (authentification JWT, catégories, annonces avec modération) avec Prisma/PostgreSQL et tests sans base.
+- **Docker Compose** : stack PostgreSQL, API Express et frontend Angular servi par Nginx (`docker compose up --build`).
+- **Modération** : l'API expose `PATCH /reports/:id/moderation` pour les administrateurs, mais aucune interface d'administration n'est encore disponible.
+- **Pas encore implémenté** : demandes de mise en relation, signalements, administration avancée, matching sémantique.
 
 ## Documentation
 
@@ -61,17 +66,39 @@ Le dépôt est en phase de conception. Le cahier des charges FoundIt AI v1.2 est
 - [Diagramme relationnel](docs/database/foundit_relational_model.puml)
 - [DDL PostgreSQL](docs/database/foundit_postgresql_schema.sql)
 - [Mapping Prisma proposé](docs/database/foundit_prisma_schema.prisma)
+- [Contrat API du MVP](docs/api/foundit-api.md)
+- Frontend : `http://localhost:8080`
+- API via Nginx : `http://localhost:8080/api`
+- Swagger UI : `http://localhost:8080/api-docs`
+- OpenAPI JSON : `http://localhost:8080/api-docs.json` (routes protégées par Bearer JWT).
 - `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
 - `docs/uml/` : diagrammes UML.
 - `docs/database/` : conception PostgreSQL et mapping Prisma.
 
+## Démarrage Docker complet
+
+Si `.env` n'existe pas, créez-le depuis `.env.example` sans écraser un fichier existant, puis remplacez `POSTGRES_PASSWORD` et `JWT_SECRET` par des valeurs locales robustes. Depuis la racine du dépôt :
+
+```powershell
+docker compose up --build
+```
+
+Le service ponctuel `migrate` applique les migrations avec `prisma migrate deploy` avant le démarrage de l'API. Pour arrêter les conteneurs sans supprimer le volume PostgreSQL :
+
+```powershell
+docker compose down
+````
+
+
 ## Configuration locale
 
-1. Copier `.env.example` vers `.env` lorsque les services seront configurés.
-2. Remplacer toutes les valeurs de démonstration par des valeurs locales sécurisées.
-3. Ne jamais committer `.env`, des mots de passe, des jetons ou des clés secrètes.
+1. Si `.env` n'existe pas, le créer depuis `.env.example` sans écraser un fichier existant, puis renseigner `POSTGRES_PASSWORD` et `JWT_SECRET`.
+2. Démarrer toute la stack : `docker compose up --build` (PostgreSQL, migrations Prisma, API et frontend Nginx).
+3. Charger les données de démonstration si nécessaire : `docker compose exec api npm run db:seed`. Les migrations sont appliquées par le service `migrate` au démarrage.
+4. Lancer le frontend depuis `frontend/` : `npm install`, `npm start` (http://localhost:4200). En développement, l'URL de l'API est définie dans `frontend/src/environments/environment.ts`.
+5. Ne jamais committer `.env`, des mots de passe, des jetons ou des clés secrètes.
 
-Les instructions d'installation et de lancement seront complétées après l'initialisation du frontend, du backend et de Docker Compose.
+Le détail des routes et des règles métier implémentées est dans [docs/api/foundit-api.md](docs/api/foundit-api.md).
 
 ## Organisation Git
 

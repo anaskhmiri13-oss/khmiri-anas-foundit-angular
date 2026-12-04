@@ -1,80 +1,76 @@
-# FoundIt AI — Notes de conception des diagrammes de séquence
+# FoundIt — Notes des diagrammes de séquence
 
-**Version :** 1.2  
-**Référence :** cahier des charges FoundIt AI v1.2, diagrammes de cas d'utilisation, diagramme de classes et modèle relationnel validés le 27/11/2026.  
-**Statut :** proposition de scénarios de séquence, en attente de prévisualisation et de validation.
+**Référence technique :** routeurs Express enregistrés dans `backend/src/app.ts`, implémentations dans `auth.ts`, `categories.ts`, `reports.ts` et accès aux données dans `store.ts`.  
+**Périmètre :** version actuellement livrée sur `feat/frontend-angular-foundit`.
 
-## 1. Scénarios couverts
+## 1. Séquences actives
 
-| Fichier | Scénario | Résultat attendu |
+| Fichier | Scénario | Endpoint(s) représenté(s) |
 |---|---|---|
-| `foundit_sequence_authentication.puml` | Inscription et connexion | Compte MEMBER créé ; JWT délivré uniquement après vérification des identifiants et du statut ACTIVE. |
-| `foundit_sequence_publish_report.puml` | Publication LOST/FOUND | Nouvelle annonce créée avec `moderationStatus=PENDING` et `resolutionStatus=OPEN`. |
-| `foundit_sequence_public_search.puml` | Recherche publique | Seules les annonces approuvées, non résolues et non supprimées sont retournées. |
-| `foundit_sequence_create_claim.puml` | Création d'une demande | Claim PENDING créée uniquement si l'annonce et le type de demande sont compatibles. |
-| `foundit_sequence_claim_resolution.puml` | Traitement et restitution | Une seule demande ACCEPTED active ; la restitution exige les deux confirmations. |
-| `foundit_sequence_admin_moderation.puml` | Modération | ADMIN approuve, rejette ou retire une annonce selon ses droits. |
-| `foundit_sequence_ai_matching.puml` | Matching bilingue | Les cinq suggestions les plus proches sont calculées via FastAPI ; l'indisponibilité IA est explicitement gérée. |
+| `foundit_sequence_authentication.puml` | Inscription, connexion, restauration de session et déconnexion | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout` |
+| `foundit_sequence_publish_report.puml` | Création d'un signalement LOST/FOUND | `POST /api/reports` |
+| `foundit_sequence_public_search.puml` | Recherche, filtres, pagination de réponse et détail public | `GET /api/reports`, `GET /api/reports/:id` |
+| `foundit_sequence_update_delete_report.puml` | Modification et suppression logique d'un signalement | `PATCH /api/reports/:id`, `DELETE /api/reports/:id` |
+| `foundit_sequence_category_management.puml` | Gestion des catégories | `GET /api/categories`, `POST /api/categories`, `PATCH /api/categories/:id`, `DELETE /api/categories/:id` |
+| `foundit_sequence_admin_moderation.puml` | Changement du statut de modération | `PATCH /api/reports/:id/moderation` |
 
-## 2. Responsabilités des couches
+## 2. Séparation entre code actif et modèles persistés hérités
 
-- **Angular** : collecte les entrées, effectue les validations d'interface, appelle Express et présente les états de succès/erreur.
-- **Express** : authentifie l'appelant, vérifie les rôles et la propriété, applique les règles métier, sélectionne les données accessibles et pilote les transactions PostgreSQL.
-- **PostgreSQL** : persiste les cinq entités métier, applique les clés étrangères, contraintes CHECK, index et index unique partiel.
-- **FastAPI / PyTorch** : reçoit uniquement les titres et descriptions nécessaires au matching, calcule les embeddings et classe les candidates.
-- **Le navigateur n'appelle jamais directement le service IA.**
+Les routeurs effectivement enregistrés par `backend/src/app.ts` sont :
 
-## 3. Endpoints et conventions
+- `/api/auth`
+- `/api/categories`
+- `/api/reports`
 
-Les routes suivantes sont explicitement indicatives dans le cahier des charges et servent de base aux séquences :
+Le schéma Prisma et la migration SQL initiale contiennent toujours les tables `claims` et `content_flags`, ainsi que leurs enums et leurs relations. Aucune route Claim ou ContentFlag n'est enregistrée dans l'application Express actuelle. Ces modèles sont conservés dans le diagramme relationnel pour refléter fidèlement la base, mais les workflows correspondants ne figurent pas dans les séquences actives.
 
-| Opération | Endpoint représenté |
-|---|---|
-| Inscription | `POST /api/auth/register` |
-| Connexion | `POST /api/auth/login` |
-| Déconnexion | `POST /api/auth/logout` |
-| Profil connecté | `GET /api/auth/me` |
-| Création d'annonce | `POST /api/reports` |
-| Recherche publique | `GET /api/reports` |
-| Détail public | `GET /api/reports/:id` |
-| Création de demande | `POST /api/reports/:id/claims` |
-| Demandes envoyées/reçues | `GET /api/claims/sent`, `GET /api/claims/received` |
-| Transition de demande | `PATCH /api/claims/:id/status` |
-| Matching IA | `GET /api/reports/:id/matches` |
-| Classement interne IA | `POST /matching/rank` |
+Le matching IA (Python/FastAPI/PyTorch) n'est pas implémenté dans cette version et n'a aucun endpoint actif.
 
-Le cahier des charges regroupe les routes d'administration sous `/api/admin` sans figer chaque chemin. Les séquences de modération emploient donc `/api/admin/...` avec une mention « route indicative à préciser dans Swagger ». Le contrat précis des actions transmises à `PATCH /api/claims/:id/status` (acceptation, refus, confirmation de restitution et retrait) doit aussi être détaillé avant l'implémentation.
+## 3. Autorisations et règles effectivement appliquées
 
-## 4. Règles métier importantes montrées
+### Authentification
 
-1. L'inscription publique crée toujours un compte `MEMBER`, jamais `ADMIN`.
-2. Un compte suspendu ne réalise pas les opérations réservées à un membre actif.
-3. Une nouvelle annonce est `PENDING` et `OPEN`.
-4. La recherche publique exclut les annonces non approuvées, résolues ou supprimées.
-5. `OWNER_CLAIM` concerne exclusivement une annonce `FOUND`.
-6. `FINDER_SIGNAL` concerne exclusivement une annonce `LOST`.
-7. Une demande exige un compte actif, une annonce `APPROVED` et `OPEN`, et un demandeur différent de l'auteur.
-8. Seul l'auteur traite normalement les demandes reçues.
-9. L'acceptation met l'annonce en `IN_PROGRESS` et bloque une autre acceptation active.
-10. Le backend verrouille l'annonce dans une transaction lors de l'acceptation ; l'index unique partiel reste une protection en base.
-11. La demande ne devient `COMPLETED` et l'annonce `RESOLVED` qu'après les deux confirmations.
-12. Les détails de preuve restent privés.
-13. Une annonce retirée par l'administration utilise la suppression logique via `deleted_at` dans le modèle physique proposé.
-14. Le matching vérifie la propriété de l'annonce source et sa visibilité avant de sélectionner les candidates.
-15. Les candidates IA sont de type opposé, approuvées, non résolues, non supprimées et distinctes de l'annonce source.
-16. Le service IA reçoit seulement les titres et descriptions publiques, sans images, coordonnées, demandes ou preuves.
-17. Un score de similarité ne prouve pas que les annonces concernent le même objet.
-18. Une panne du service IA renvoie un état d'indisponibilité explicite et ne bloque pas la recherche classique.
+- L'inscription publique normalise l'e-mail, valide le corps et crée un compte MEMBER.
+- Le mot de passe est haché avec bcryptjs.
+- La connexion vérifie le hash et refuse un compte SUSPENDED.
+- Le JWT est vérifié sur les routes protégées ; l'utilisateur est rechargé depuis le store.
+- `POST /api/auth/logout` ne révoque pas le JWT côté serveur : il renvoie un message et le client doit supprimer son token.
+- `GET /api/auth/me` retourne les informations publiques de la session active.
 
-## 5. Hypothèses à préciser dans la conception de l'API
+### Catégories
 
-- Les codes HTTP exacts et les schémas de réponse devront être finalisés dans Swagger.
-- L'endpoint de modération et le payload exact des actions ADMIN devront être nommés définitivement.
-- Le payload de transition Claim doit distinguer clairement `ACCEPT`, `REJECT`, `CONFIRM_RETURN` et, si retenu, `WITHDRAW`.
-- La durée, le transport et le stockage du JWT, ainsi que la stratégie de déconnexion/révocation, ne sont pas encore figés.
-- Le code `503 MATCHING_SERVICE_UNAVAILABLE` est une proposition de réponse pour une dépendance IA indisponible ; il devra être harmonisé avec la politique globale d'erreurs HTTP.
-- Les séquences sont des descriptions de conception ; elles ne signifient pas que les endpoints ou services sont déjà implémentés.
+- `GET /api/categories` est public et ne retourne que les catégories actives.
+- `POST`, `PATCH` et `DELETE` exigent `requireAuth` puis `requireAdmin`.
+- `PATCH` peut modifier le nom, la description et `isActive`.
+- `DELETE` retourne une erreur `CATEGORY_IN_USE` lorsque des signalements référencent la catégorie ; la suppression n'est possible que si elle n'est pas utilisée.
 
-## 6. Prévisualisation
+### Signalements
 
-Chaque fichier `.puml` doit être prévisualisé localement avec l'extension PlantUML dans VS Code. Vérifier les fragments `alt`, les retours d'erreur, les activations et la lisibilité. Les exports SVG/PNG seront ajoutés après contrôle visuel.
+- `POST /api/reports` exige une session active. L'auteur est déterminé par le JWT, la catégorie doit être active et `itemDate` ne peut pas être dans le futur.
+- Une création impose `moderationStatus=PENDING` et `resolutionStatus=OPEN`.
+- `GET /api/reports` accepte `q`, `type`, `categoryId`, `country`, `city`, `page` et `pageSize`. Les résultats sont triés par `createdAt DESC`.
+- La pagination est appliquée dans le handler Express après le chargement de l'ensemble filtré ; la requête Prisma actuelle n'utilise pas `skip/take`.
+- La liste et le détail publics excluent les rapports non APPROVED, RESOLVED ou supprimés logiquement.
+- `PATCH /api/reports/:id` est autorisé au propriétaire ou à ADMIN. La modification d'un champ principal sur un rapport APPROVED le renvoie à PENDING.
+- `DELETE /api/reports/:id` est autorisé au propriétaire ou à ADMIN et renseigne `deletedAt`.
+- `PATCH /api/reports/:id/moderation` exige ADMIN et accepte PENDING, APPROVED ou REJECTED.
+
+## 4. Diagramme admin : limite d'interface
+
+L'API comporte des opérations d'administration pour les catégories et le statut de modération. En revanche, aucune interface d'administration Angular n'est livrée dans cette version. Il n'existe pas non plus de route dédiée pour lister les annonces en attente : la séquence de modération représente uniquement l'appel PATCH disponible lorsqu'un identifiant de rapport est connu.
+
+## 5. Fichiers historiques conservés
+
+Les fichiers suivants sont conservés comme marqueurs d'archive et ne doivent pas être interprétés comme des scénarios actifs :
+
+- `foundit_sequence_create_claim.puml`
+- `foundit_sequence_claim_resolution.puml`
+- `foundit_sequence_ai_matching.puml`
+
+Ils rappellent que les anciennes propositions Claim et matching IA ne correspondent pas à l'API actuellement enregistrée.
+
+## 6. Validation
+
+Les sources PlantUML sont relues pour vérifier les blocs `@startuml` / `@enduml`, les participants, les fragments `alt` / `else` / `end` et les notes. La prévisualisation graphique doit être vérifiée localement avec l'extension PlantUML de VS Code avant l'export SVG/PNG.
+
+**Limite de vérification distante :** l'édition de fichiers par l'API GitHub ne lance pas le moteur PlantUML. La syntaxe est contrôlée par lecture, mais le rendu visuel local reste à confirmer.

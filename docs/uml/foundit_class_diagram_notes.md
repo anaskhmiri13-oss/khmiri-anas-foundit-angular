@@ -1,61 +1,70 @@
-# FoundIt AI — Notes de conception du diagramme de classes
+# FoundIt — Notes du diagramme de classes
 
-**Version :** 1.2  
-**Référence fonctionnelle :** cahier des charges FoundIt AI v1.2 validé le 27/11/2026  
-**Statut :** diagramme de classes validé le 27/11/2026.
+**Référence technique :** `backend/prisma/schema.prisma`, `backend/src/types.ts`, `backend/src/app.ts` et les routeurs Express actifs.  
+**Périmètre fonctionnel actif :** authentification, catégories et signalements LOST/FOUND.  
+**Statut :** documentation alignée sur la branche `feat/frontend-angular-foundit`.
 
-## 1. Entités métier persistées
+## 1. Lecture du diagramme
 
-Le diagramme conserve les cinq entités métier :
+Le diagramme distingue deux choses qui ne doivent pas être confondues :
 
-- **User** : identité, authentification, rôle, état du compte et consentement de partage du téléphone.
-- **Category** : classification des annonces.
-- **ItemReport** : déclaration d'un objet perdu ou trouvé.
-- **Claim** : demande de mise en relation liée à une annonce.
-- **ContentFlag** : signalement d'une annonce par un membre.
+- **Modèle actif de l'application** : `User`, `Category` et `ItemReport`, utilisés par les endpoints Express enregistrés.
+- **Modèles hérités persistés** : `Claim` et `ContentFlag`, encore présents dans le schéma Prisma et la migration SQL initiale, mais sans route API active dans cette version.
 
-L'ajout de FoundIt AI ne crée pas de nouvelle entité métier persistée dans la version 1.2.
+Les classes représentent le modèle de données. Les fonctions Express sont représentées dans les diagrammes de séquence plutôt que comme des classes de service inventées.
 
-## 2. Classes techniques liées au matching
+## 2. Entités actives
 
-Les classes suivantes représentent des services applicatifs et des contrats d'échange. Elles ne correspondent pas à des tables PostgreSQL.
+### User
 
-| Classe | Rôle | Couche |
+| Attribut | Type | Remarque |
 |---|---|---|
-| `MatchingService` | Vérifie les droits, l'état de l'annonce source et sélectionne les candidates éligibles. | Backend Express |
-| `AiMatchingClient` | Appelle l'API interne Python et convertit la réponse en DTO. | Backend Express |
-| `MatchingRequest` | Transporte le texte de référence et les candidates envoyées au service IA. | DTO |
-| `MatchingCandidateInput` | Transporte l'identifiant, le titre et la description d'une candidate. | DTO |
-| `MatchSuggestion` | Retourne l'identifiant de l'annonce candidate, son rang et son score. | DTO |
-| `TextMatchingService` | Orchestre l'encodage des descriptions et le classement. | Python / FastAPI |
-| `MultilingualSentenceEncoder` | Encapsule le modèle de phrases multilingue et le calcul des embeddings/similarités. | Python / PyTorch |
+| `id` | UUID | Clé primaire |
+| `fullName` | VARCHAR(120) | Nom complet |
+| `email` | VARCHAR(255) | Unique, normalisé à l'inscription |
+| `passwordHash` | VARCHAR(255) | Hash bcrypt, jamais retourné |
+| `phone` | VARCHAR(30), nullable | Facultatif |
+| `sharePhoneAfterAcceptance` | Boolean | Champ conservé dans le schéma, hérité du périmètre Claim |
+| `role` | UserRole | MEMBER par défaut ; ADMIN contrôlé côté serveur |
+| `accountStatus` | AccountStatus | ACTIVE par défaut |
+| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
 
-### Flux logique
+Les routes d'authentification créent des comptes MEMBER actifs, vérifient le mot de passe avec bcrypt et émettent un JWT à la connexion. Le middleware recharge l'utilisateur et refuse les comptes suspendus. Le rôle n'est pas fourni par le formulaire d'inscription.
 
-1. Le membre demande les suggestions pour l'une de ses annonces.
-2. `MatchingService` vérifie que le membre est actif, propriétaire de l'annonce et que l'annonce est APPROVED et non résolue.
-3. Le backend sélectionne les annonces candidates de type opposé, approuvées et non résolues ; il exclut l'annonce source.
-4. `AiMatchingClient` construit un `MatchingRequest` limité aux titres et descriptions publics.
-5. Le client appelle `POST /matching/rank` sur le réseau interne.
-6. `TextMatchingService` utilise le même encodeur multilingue pour les textes français et anglais, calcule la similarité cosinus et classe les candidates.
-7. Le service retourne les résultats ; Express récupère les informations publiques nécessaires et répond au frontend avec au maximum cinq suggestions.
+### Category
 
-La sélection des candidates et les contrôles d'autorisation restent exclusivement côté Express. Le microservice IA ne décide pas quelles annonces l'utilisateur est autorisé à consulter.
+| Attribut | Type | Remarque |
+|---|---|---|
+| `id` | UUID | Clé primaire |
+| `name` | VARCHAR(80) | Unique |
+| `description` | TEXT, nullable | Facultatif |
+| `isActive` | Boolean | Vrai par défaut |
+| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
 
-## 3. DTO et absence de persistance
+La consultation publique ne retourne que les catégories actives. La création, la modification et la suppression nécessitent une authentification et le rôle ADMIN. La suppression est refusée tant que des annonces référencent la catégorie.
 
-`MatchingRequest`, `MatchingCandidateInput` et `MatchSuggestion` sont des objets de transfert temporaires.
+### ItemReport
 
-Dans la V1.2 :
-- les embeddings ne sont pas enregistrés dans PostgreSQL ;
-- les scores et suggestions ne sont pas historisés dans une table ;
-- `MatchSuggestion.reportId` référence l'annonce candidate existante ;
-- Express peut charger les informations publiques de l'annonce à partir de cet identifiant ;
-- la réponse est calculée à la demande et n'ajoute pas de relation persistante.
+| Attribut | Type | Remarque |
+|---|---|---|
+| `id` | UUID | Clé primaire |
+| `title` | VARCHAR(160) | Titre |
+| `description` | TEXT | Description |
+| `type` | ItemType | LOST ou FOUND |
+| `country`, `city` | VARCHAR(100) | Localisation |
+| `locationDetails` | TEXT, nullable | Précision facultative |
+| `itemDate` | DATE | Date de perte ou de découverte |
+| `imageUrl` | TEXT, nullable | URL facultative |
+| `moderationStatus` | ModerationStatus | PENDING par défaut |
+| `resolutionStatus` | ResolutionStatus | OPEN par défaut |
+| `userId` | UUID | FK obligatoire vers User |
+| `categoryId` | UUID | FK obligatoire vers Category |
+| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
+| `deletedAt` | TIMESTAMPTZ, nullable | Suppression logique |
 
-Une persistance ou un cache pourra être étudié ultérieurement si le volume d'annonces le justifie. Ce choix ne fait pas partie du modèle relationnel initial.
+Une annonce nouvellement créée reçoit les statuts PENDING / OPEN. La liste et le détail publics masquent les annonces non approuvées, résolues ou supprimées. La modification d'un champ principal d'une annonce APPROVED la renvoie à PENDING. La suppression d'une annonce renseigne `deletedAt`.
 
-## 4. Énumérations métier
+## 3. Énumérations réellement définies
 
 | Énumération | Valeurs |
 |---|---|
@@ -64,72 +73,48 @@ Une persistance ou un cache pourra être étudié ultérieurement si le volume d
 | ItemType | LOST, FOUND |
 | ModerationStatus | PENDING, APPROVED, REJECTED |
 | ResolutionStatus | OPEN, IN_PROGRESS, RESOLVED |
-| ClaimType | OWNER_CLAIM, FINDER_SIGNAL |
-| ClaimStatus | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED |
-| FlagReason | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER |
-| FlagStatus | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED |
+| ClaimType (héritée) | OWNER_CLAIM, FINDER_SIGNAL |
+| ClaimStatus (héritée) | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED |
+| FlagReason (héritée) | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER |
+| FlagStatus (héritée) | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED |
 
-Les neuf énumérations restent inchangées par rapport au modèle métier initial.
+## 4. Associations et cardinalités
 
-## 5. Associations et cardinalités métier
-
-| Association | Cardinalité | Interprétation |
+| Relation | Cardinalité | Justification |
 |---|---|---|
-| User — ItemReport | User 1 / ItemReport 0..* | Chaque annonce possède exactement un auteur ; un membre peut publier plusieurs annonces. |
-| Category — ItemReport | Category 1 / ItemReport 0..* | Chaque annonce appartient à une catégorie ; une catégorie peut classer plusieurs annonces. |
-| User — Claim | User 1 / Claim 0..* | Chaque demande possède un demandeur ; un membre peut envoyer plusieurs demandes. |
-| ItemReport — Claim | ItemReport 1 / Claim 0..* | Chaque demande concerne une annonce ; une annonce peut recevoir plusieurs demandes au cours de son cycle de vie. |
-| User — ContentFlag | User 1 / ContentFlag 0..* | Chaque signalement possède un auteur. |
-| ItemReport — ContentFlag | ItemReport 1 / ContentFlag 0..* | Chaque signalement concerne une annonce ; une annonce peut recevoir plusieurs signalements. |
+| User — ItemReport | User 1 / ItemReport 0..* | Chaque annonce possède exactement un auteur ; un utilisateur peut publier plusieurs annonces. |
+| Category — ItemReport | Category 1 / ItemReport 0..* | Chaque annonce référence exactement une catégorie ; une catégorie peut être utilisée par plusieurs annonces. |
+| User — Claim | User 1 / Claim 0..* | FK `claims.claimant_id`, modèle hérité. |
+| ItemReport — Claim | ItemReport 1 / Claim 0..* | FK `claims.item_report_id`, modèle hérité. |
+| User — ContentFlag | User 1 / ContentFlag 0..* | FK `content_flags.reporter_id`, modèle hérité. |
+| ItemReport — ContentFlag | ItemReport 1 / ContentFlag 0..* | FK `content_flags.item_report_id`, modèle hérité. |
 
-Le propriétaire d'une annonce liée à une demande est obtenu par le chemin Claim → ItemReport → User auteur. Il n'est pas stocké une deuxième fois dans Claim.
+Les cardinalités sont déduites des FK obligatoires et des relations Prisma. Le côté parent peut exister sans enfant ; chaque ligne enfant référence exactement un parent.
 
-## 6. Contraintes métier représentées
+## 5. Services et routes actifs
 
-1. Le rôle ADMIN n'est jamais attribué par l'inscription publique.
-2. Un compte SUSPENDED ne peut pas exécuter les opérations réservées aux membres actifs.
-3. Une annonce nouvellement créée commence avec moderationStatus = PENDING.
-4. Seules les annonces APPROVED sont publiques.
-5. Une demande ne peut concerner qu'une annonce APPROVED et OPEN.
-6. OWNER_CLAIM est réservé aux annonces FOUND.
-7. FINDER_SIGNAL est réservé aux annonces LOST.
-8. Un membre ne peut pas envoyer une demande sur sa propre annonce.
-9. Une seule demande ACCEPTED peut être active pour une annonce à la fois.
-10. L'acceptation d'une demande place l'annonce en IN_PROGRESS.
-11. COMPLETED exige la confirmation de l'auteur de l'annonce et du demandeur.
-12. Une annonce RESOLVED ne reçoit plus de nouvelles demandes.
-13. Les preuves de propriété et les coordonnées privées ne sont pas publiques.
-14. Un membre ne peut pas signaler sa propre annonce.
-15. Un signalement ne masque pas automatiquement l'annonce.
-16. Les suggestions IA ne sont disponibles que pour le propriétaire membre actif d'une annonce source APPROVED et non résolue.
-17. Les candidates doivent être de type opposé, APPROVED et non résolues ; l'annonce source est exclue.
-18. Seuls le titre et la description publics sont transmis au service IA.
-19. Le score de similarité n'est ni une probabilité calibrée ni une preuve de correspondance.
-20. L'IA ne modère pas les annonces et ne confirme pas la restitution.
+Aucun service de matching, client FastAPI ou DTO IA n'est représenté : ces éléments ne sont pas présents dans l'application Express active.
 
-## 7. Choix de modélisation
+| Domaine | Routes actives | Autorisations principales |
+|---|---|---|
+| Authentification | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Inscription/connexion publiques ; logout et profil protégés |
+| Catégories | `GET /api/categories`, `POST /api/categories`, `PATCH /api/categories/:id`, `DELETE /api/categories/:id` | Lecture publique ; écritures ADMIN |
+| Signalements | `GET /api/reports`, `GET /api/reports/:id`, `POST /api/reports`, `PATCH /api/reports/:id`, `DELETE /api/reports/:id`, `PATCH /api/reports/:id/moderation` | Lecture publique filtrée ; création authentifiée ; modification/suppression propriétaire ou ADMIN ; modération ADMIN |
 
-- **Un seul User avec un rôle** : MEMBER et ADMIN partagent les mêmes informations d'identité et d'authentification ; les permissions sont déterminées par UserRole.
-- **ItemReport unique** : LOST et FOUND sont des valeurs de ItemType, pas deux classes distinctes.
-- **Claim unique** : OWNER_CLAIM et FINDER_SIGNAL sont des valeurs de ClaimType, car les deux scénarios partagent le même cycle de vie.
-- **Statuts séparés** : la modération d'une annonce et sa résolution sont deux dimensions indépendantes.
-- **ContentFlag séparé** : un signalement possède son propre motif et son propre cycle de traitement.
-- **Services et DTO séparés des entités** : le matching enrichit le comportement de l'application mais ne crée pas de données métier persistantes dans la V1.2.
-- **Modèle IA interchangeable** : `MultilingualSentenceEncoder` représente une interface de conception ; le modèle et sa version seront fixés après comparaison de la baseline sur le dataset FoundIt.
-- **Types abstraits** : Identifier, String, Text, Date, DateTime, Float, List et Vector sont des types logiques. Les types PostgreSQL et les choix Prisma seront définis dans l'Issue #5.
+La route de modération modifie uniquement `moderationStatus` (PENDING, APPROVED ou REJECTED). Il n'existe pas d'endpoint actif de file d'attente des annonces en attente. L'API de catégories est disponible, mais l'interface d'administration Angular n'est pas livrée dans cette version.
 
-## 8. Points à décider dans le modèle relationnel (Issue #5)
+## 6. Modèles hérités : statut technique
 
-Le diagramme ne fige pas les détails physiques suivants :
+`Claim` et `ContentFlag` figurent toujours dans `backend/prisma/schema.prisma` et dans `backend/prisma/migrations/20261130000000_init/migration.sql`. Leurs tables et relations ne sont donc pas effacées de la base de données.
 
-- choix entre UUID et identifiant numérique ;
-- tailles maximales des chaînes et contraintes de format ;
-- stratégie de suppression physique ou logique ;
-- index et contraintes uniques exactes ;
-- comportement ON DELETE / ON UPDATE ;
-- éventuelle traçabilité de l'administrateur ayant traité un signalement ;
-- stockage physique des images et conservation des fichiers ;
-- indexation SQL des champs utilisés pour la recherche classique ;
-- éventuel cache des suggestions, qui n'est pas prévu dans le modèle initial.
+Cependant, `backend/src/app.ts` n'enregistre que les routeurs `/api/auth`, `/api/categories` et `/api/reports`. Les parcours de demande de mise en relation, de restitution et de signalement de contenu ne sont pas exposés dans l'API actuelle. Ils sont par conséquent exclus des cas d'utilisation et des séquences actives.
 
-Les décisions physiques sont maintenant proposées dans `docs/database/foundit_relational_model.md`, `foundit_postgresql_schema.sql` et `foundit_prisma_schema.prisma`, en attente de revue du modèle relationnel.
+Le matching IA (Python/FastAPI/PyTorch) n'est pas une fonctionnalité implémentée dans cette branche et ne fait pas partie du modèle actif.
+
+## 7. Limites de ce diagramme
+
+- Le diagramme décrit les données et leurs relations ; il ne signifie pas que chaque champ est exposé dans les réponses publiques.
+- `passwordHash` n'est jamais exposé par les DTO publics.
+- `userId` est retiré de la représentation publique d'une annonce ; le détail ajoute un identifiant de propriétaire pour les contrôles d'interface.
+- Les règles d'accès et les transitions de statut sont détaillées dans les diagrammes de séquence et dans le code backend.
+- Les modèles hérités sont affichés uniquement pour conserver la cohérence entre UML, Prisma et PostgreSQL.
