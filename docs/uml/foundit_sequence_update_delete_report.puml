@@ -1,0 +1,90 @@
+@startuml
+title FoundIt — Séquence de modification et suppression d'un signalement
+autonumber
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor "Propriétaire ou ADMIN" as Actor
+boundary "Interface Angular" as UI
+control "Routeur Express\n/api/reports/:id" as API
+participant "requireAuth + contrôles\npropriétaire / ADMIN" as Auth
+participant "PrismaStore" as Store
+database "PostgreSQL" as DB
+
+== Modification ==
+Actor -> UI : Modifier les champs du signalement
+UI -> API : PATCH /api/reports/:id\nAuthorization: Bearer JWT
+activate API
+API -> Auth : Vérifier JWT et compte ACTIVE
+alt Session invalide ou suspendue
+  Auth --> API : 401 / 403
+  API --> UI : 401 / 403
+else Session valide
+  API -> Store : findReportById(id)
+  activate Store
+  Store -> DB : SELECT item_reports WHERE id = ?
+  DB --> Store : Rapport ou aucun résultat
+  alt Rapport absent ou déjà supprimé
+    Store --> API : null
+    API --> UI : 404 NOT_FOUND
+  else Rapport présent
+    API -> Auth : Vérifier userId = report.userId\nou role = ADMIN
+    alt Appelant non autorisé
+      Auth --> API : FORBIDDEN
+      API --> UI : 403 Forbidden
+    else Propriétaire ou ADMIN
+      API -> API : Valider le body partiel
+      opt categoryId fourni
+        API -> Store : findCategoryById(categoryId)
+        Store -> DB : SELECT categories WHERE id = ?
+        DB --> Store : Catégorie
+        note right of API
+          Catégorie absente ou inactive :
+          400 CATEGORY_UNAVAILABLE.
+        end note
+      end
+      API -> API : Valider itemDate si fournie
+      API -> API : Détecter les champs principaux modifiés
+      opt Rapport APPROVED et champ principal modifié
+        API -> API : Forcer moderationStatus = PENDING
+      end
+      API -> Store : updateReport(id, changes)
+      Store -> DB : UPDATE item_reports
+      DB --> Store : Rapport mis à jour
+      Store --> API : ReportRecord
+      API --> UI : 200 OK + report public
+    end
+  end
+  deactivate Store
+end
+deactivate API
+
+== Suppression logique ==
+Actor -> UI : Demander la suppression du signalement
+UI -> API : DELETE /api/reports/:id\nAuthorization: Bearer JWT
+activate API
+API -> Auth : Vérifier JWT et compte ACTIVE
+API -> Store : findReportById(id)
+Store -> DB : SELECT item_reports WHERE id = ?
+DB --> Store : Rapport ou aucun résultat
+alt Rapport absent ou déjà supprimé
+  API --> UI : 404 NOT_FOUND
+else Appelant non propriétaire et non ADMIN
+  API --> UI : 403 Forbidden
+else Propriétaire ou ADMIN
+  API -> Store : softDeleteReport(id)
+  Store -> DB : UPDATE item_reports\nSET deleted_at = CURRENT_TIMESTAMP
+  DB --> Store : Ligne mise à jour
+  API --> UI : 204 No Content
+  UI --> Actor : Confirmer la suppression
+end
+deactivate API
+
+note over API,DB
+  La suppression ne supprime pas physiquement
+  la ligne : deletedAt est renseigné.
+  Les routes publiques excluent ensuite
+  le signalement supprimé.
+end note
+@enduml

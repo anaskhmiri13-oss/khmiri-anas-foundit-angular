@@ -1,5 +1,5 @@
 @startuml
-title FoundIt AI — Séquence d'inscription et de connexion
+title FoundIt — Séquence d'inscription, connexion et session
 autonumber
 skinparam shadowing false
 skinparam sequenceMessageAlign center
@@ -7,86 +7,109 @@ skinparam responseMessageBelowArrow true
 
 actor "Visiteur / membre" as User
 boundary "Interface Angular" as UI
-control "API Express\nAuthController" as API
-control "AuthService" as Auth
+control "Routeur Express\n/api/auth" as API
+participant "PrismaStore" as Store
 database "PostgreSQL" as DB
-control "PasswordHasher" as Hash
-control "JwtService" as JWT
+participant "bcryptjs" as Bcrypt
+participant "jsonwebtoken" as JWT
 
 == Inscription ==
-User -> UI : Remplir le formulaire d'inscription
-UI -> UI : Valider les champs côté client
-UI -> API : POST /api/auth/register\n(fullName, email, password, phone?)
+User -> UI : Soumettre fullName, email,\npassword et phone facultatif
+UI -> API : POST /api/auth/register
 activate API
-API -> Auth : register(dto)
-activate Auth
-Auth -> Auth : Normaliser l'e-mail et valider les données
-Auth -> DB : SELECT user WHERE email = ?
+API -> API : Valider avec registerSchema\net normaliser l'e-mail
+API -> Store : findUserByEmail(email)
+activate Store
+Store -> DB : SELECT users WHERE email = ?
 activate DB
-DB --> Auth : Résultat de recherche
+DB --> Store : Utilisateur ou aucun résultat
 deactivate DB
 
 alt E-mail déjà utilisé
-  Auth --> API : Erreur EMAIL_ALREADY_USED
-  API --> UI : 409 Conflict
-  UI --> User : Afficher l'erreur sur l'e-mail
+  Store --> API : Utilisateur existant
+  API --> UI : 409 EMAIL_TAKEN
+  UI --> User : Afficher l'erreur
 else E-mail disponible
-  Auth -> Hash : hash(password)
-  Hash --> Auth : passwordHash
-  Auth -> DB : INSERT users\n(role=MEMBER, accountStatus=ACTIVE)
-  activate DB
-  DB --> Auth : User créé
-  deactivate DB
-  Auth --> API : User public créé
-  API --> UI : 201 Created
-  UI --> User : Confirmer l'inscription\net demander la connexion
+  Store --> API : Aucun utilisateur
+  API -> Bcrypt : hash(password, 10)
+  Bcrypt --> API : passwordHash
+  API -> Store : createUser(fullName, email,\npasswordHash, phone?)
+  Store -> DB : INSERT users
+  note right of DB
+    role = MEMBER par défaut
+    accountStatus = ACTIVE par défaut
+  end note
+  DB --> Store : User créé
+  Store --> API : UserRecord
+  API -> API : Construire publicUser\n(sans passwordHash)
+  API --> UI : 201 Created + user
+  UI --> User : Confirmer l'inscription\net proposer la connexion
 end
-deactivate Auth
+deactivate Store
 deactivate API
 
 == Connexion ==
 User -> UI : Saisir e-mail et mot de passe
-UI -> API : POST /api/auth/login\n(email, password)
+UI -> API : POST /api/auth/login
 activate API
-API -> Auth : login(credentials)
-activate Auth
-Auth -> DB : SELECT user WHERE email = ?
-activate DB
-DB --> Auth : User ou aucun résultat
-deactivate DB
+API -> API : Valider loginSchema\n(e-mail normalisé)
+API -> Store : findUserByEmail(email)
+activate Store
+Store -> DB : SELECT users WHERE email = ?
+DB --> Store : User ou aucun résultat
+deactivate Store
 
-Auth -> Hash : verify(password, passwordHash)
-Hash --> Auth : Résultat de vérification
-
-alt Compte absent ou mot de passe incorrect
-  Auth --> API : Identifiants invalides
+alt Utilisateur absent ou mot de passe incorrect
+  API -> Bcrypt : compare(password, passwordHash)\n(si utilisateur trouvé)
+  Bcrypt --> API : false / comparaison impossible
   API --> UI : 401 Unauthorized
   UI --> User : Afficher un message générique
-else Mot de passe valide mais compte suspendu
-  Auth --> API : ACCOUNT_SUSPENDED
-  API --> UI : 403 Forbidden
+else Mot de passe correct et compte suspendu
+  API -> Bcrypt : compare(password, passwordHash)
+  Bcrypt --> API : true
+  API --> UI : 403 Account suspended
   UI --> User : Informer que le compte est suspendu
-else Mot de passe valide et compte actif
-  Auth -> JWT : Signer un JWT
-  JWT --> Auth : accessToken
-  Auth --> API : User public + token
-  API --> UI : 200 OK
-  UI -> UI : Établir la session côté client
-  UI --> User : Ouvrir l'espace membre
+else Mot de passe correct et compte actif
+  API -> Bcrypt : compare(password, passwordHash)
+  Bcrypt --> API : true
+  API -> JWT : sign({ sub: user.id, role }, secret,\nexpiresIn)
+  JWT --> API : JWT
+  API -> API : Construire publicUser
+  API --> UI : 200 OK + token + user
+  UI -> UI : Stocker le token dans sessionStorage
+  UI --> User : Ouvrir l'espace connecté
 end
-deactivate Auth
 deactivate API
 
-note over API,JWT
-  Le rôle fourni lors de l'inscription
-  n'est jamais accepté depuis le client :
-  le backend impose MEMBER.
-  Aucun mot de passe ni JWT n'est journalisé.
-end note
+== Restauration de session ==
+UI -> API : GET /api/auth/me\nAuthorization: Bearer JWT
+activate API
+API -> JWT : verify(token)
+JWT --> API : sub
+API -> Store : findUserById(sub)
+activate Store
+Store -> DB : SELECT users WHERE id = ?
+DB --> Store : User
+deactivate Store
+alt JWT absent/invalide/expiré ou compte suspendu
+  API --> UI : 401 / 403
+  UI -> UI : Supprimer le token local
+else Compte actif
+  API --> UI : 200 OK + publicUser
+  UI -> UI : Restaurer la session
+end
+deactivate API
+
+== Déconnexion ==
+User -> UI : Cliquer sur Déconnexion
+UI -> API : POST /api/auth/logout\nAuthorization: Bearer JWT
+API --> UI : 200 OK + message de déconnexion
+UI -> UI : Supprimer le token de sessionStorage
+UI --> User : Afficher l'état déconnecté
 
 note over UI,API
-  La durée JWT, le stockage du token et
-  l'éventuelle révocation à la déconnexion
-  sont fixés lors de l'implémentation sécurité.
+  Le logout ne révoque pas le JWT côté serveur :
+  l'API utilise un token sans état et demande
+  au client de le supprimer localement.
 end note
 @enduml

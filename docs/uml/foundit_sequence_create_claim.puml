@@ -1,66 +1,30 @@
 @startuml
-title FoundIt AI — Séquence de création d'une demande de mise en relation
-autonumber
+title FoundIt — Scénario historique archivé : création de Claim
 skinparam shadowing false
-skinparam sequenceMessageAlign center
-skinparam responseMessageBelowArrow true
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #B45309
+}
 
-actor "Membre demandeur" as Claimant
-boundary "Interface Angular" as UI
-control "API Express\nClaimController" as API
-control "ClaimService" as Service
-database "PostgreSQL" as DB
+note as Archive
+  SCÉNARIO HÉRITÉ — NON ACTIF
 
-Claimant -> UI : Choisir une annonce compatible
-UI -> UI : Saisir type, message et preuve facultative
-Claimant -> UI : Envoyer la demande
-UI -> API : POST /api/reports/:id/claims\n(Claim DTO + JWT)
-activate API
-API -> Service : createClaim(userId, reportId, dto)
-activate Service
-Service -> Service : Vérifier identité et compte ACTIVE
-Service -> DB : Charger annonce et auteur
-activate DB
-DB --> Service : ItemReport + owner
+  Ce fichier est conservé pour préserver
+  l'historique documentaire du projet.
 
-alt Compte non authentifié ou suspendu
-  Service --> API : Accès refusé
-  API --> UI : 401 / 403
-  UI --> Claimant : Afficher le refus
-else Annonce absente, non approuvée, fermée\nou supprimée
-  Service --> API : REPORT_NOT_ELIGIBLE
-  API --> UI : 404 / 409
-  UI --> Claimant : Annonce non éligible
-else Demandeur = auteur de l'annonce
-  Service --> API : SELF_CLAIM_FORBIDDEN
-  API --> UI : 403 Forbidden
-  UI --> Claimant : Empêcher la demande sur sa propre annonce
-else Type de demande incompatible
-  Service --> API : CLAIM_TYPE_MISMATCH
-  API --> UI : 422 Unprocessable Entity
-  UI --> Claimant : Indiquer le type autorisé
-else Toutes les règles sont respectées
-  Service -> DB : INSERT claims\n(status=PENDING, claimant_id=userId,\nitem_report_id=reportId)
-  DB --> Service : Claim créée
-  Service --> API : Claim créée
-  API --> UI : 201 Created
-  UI --> Claimant : Confirmer l'envoi de la demande
-end
-deactivate DB
-deactivate Service
-deactivate API
+  La route POST /api/reports/:id/claims
+  n'est pas enregistrée dans backend/src/app.ts.
+  Aucun parcours Claim n'est livré dans
+  le périmètre fonctionnel actuel.
 
-note over Service,DB
-  OWNER_CLAIM est autorisé uniquement
-  sur une annonce FOUND.
-  FINDER_SIGNAL est autorisé uniquement
-  sur une annonce LOST.
-  L'annonce doit être APPROVED et OPEN.
+  Les séquences actives sont référencées
+  dans README.md :
+  - authentification ;
+  - recherche publique ;
+  - création de signalement ;
+  - modification / suppression ;
+  - gestion des catégories ;
+  - modération par API.
 end note
 
-note over UI,DB
-  proofDetails est facultatif et privé.
-  Il ne doit jamais être renvoyé dans
-  les réponses publiques d'annonces.
-end note
 @enduml
