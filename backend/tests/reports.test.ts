@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   login,
   makeCategory,
@@ -10,6 +10,31 @@ import {
 } from './helpers.js';
 
 describe('report routes', () => {
+  it('routes GET /mine to listUserReports without looking up a report by id', async () => {
+    const { app, store } = newApp();
+    const owner = await makeUser(store);
+    const listUserReports = vi.spyOn(store, 'listUserReports');
+    const findReportById = vi.spyOn(store, 'findReportById');
+    const ownerToken = await login(app);
+
+    const response = await request(app)
+      .get('/api/reports/mine?page=1&pageSize=50')
+      .set('Authorization', `Bearer ${ownerToken}`);
+
+    expect(response.status).toBe(200);
+    expect(listUserReports).toHaveBeenCalledOnce();
+    expect(listUserReports).toHaveBeenCalledWith(owner.id, {
+      q: undefined,
+      type: undefined,
+      categoryId: undefined,
+      country: undefined,
+      city: undefined,
+      moderationStatus: undefined,
+      resolutionStatus: undefined,
+    });
+    expect(findReportById).not.toHaveBeenCalled();
+  });
+
   it('only lists approved and non-deleted reports publicly', async () => {
     const { app, store } = newApp();
     const category = await makeCategory(store);
@@ -241,6 +266,216 @@ describe('report routes', () => {
       `/api/reports/${inProgress.id}`
     );
     expect(inProgressDetail.status).toBe(200);
+  });
+
+  it('lists all non-deleted reports of the authenticated user with filters', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const owner = await makeUser(store);
+    const other = await makeUser(store, { email: 'other@example.com' });
+
+    const lostPending = await makeReport(store, category.id, owner.id, {
+      title: 'Clés perdues',
+      type: 'LOST',
+      moderationStatus: 'PENDING',
+    });
+    const foundApproved = await makeReport(store, category.id, owner.id, {
+      title: 'Montre trouvée',
+      type: 'FOUND',
+      moderationStatus: 'APPROVED',
+    });
+    const resolved = await makeReport(store, category.id, owner.id, {
+      title: 'Sac résolu',
+      type: 'FOUND',
+      moderationStatus: 'APPROVED',
+    });
+    await store.updateReport(resolved.id, { resolutionStatus: 'RESOLVED' });
+    const rejected = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce refusée',
+      type: 'LOST',
+      moderationStatus: 'REJECTED',
+    });
+    const deleted = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce supprimée',
+    });
+    await store.softDeleteReport(deleted.id);
+
+    await makeReport(store, category.id, other.id, {
+      title: 'Annonce d’un autre membre',
+    });
+
+    const anonymous = await request(app).get('/api/reports/mine');
+    expect(anonymous.status).toBe(401);
+
+    const ownerToken = await login(app);
+    const allMine = await request(app)
+      .get('/api/reports/mine')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(allMine.status).toBe(200);
+    expect(allMine.body.total).toBe(4);
+    expect(allMine.body.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([
+        lostPending.id,
+        foundApproved.id,
+        resolved.id,
+        rejected.id,
+      ])
+    );
+
+    const pendingOnly = await request(app)
+      .get('/api/reports/mine?moderationStatus=PENDING&type=LOST')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(pendingOnly.status).toBe(200);
+    expect(pendingOnly.body.total).toBe(1);
+    expect(pendingOnly.body.items[0].id).toBe(lostPending.id);
+
+    const resolvedOnly = await request(app)
+      .get('/api/reports/mine?resolutionStatus=RESOLVED')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(resolvedOnly.status).toBe(200);
+    expect(resolvedOnly.body.total).toBe(1);
+    expect(resolvedOnly.body.items[0].id).toBe(resolved.id);
+
+    const searchMine = await request(app)
+      .get('/api/reports/mine?q=Montre')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(searchMine.status).toBe(200);
+    expect(searchMine.body.total).toBe(1);
+    expect(searchMine.body.items[0].id).toBe(foundApproved.id);
+  });
+
+  it('lets owner or admin fetch a non-approved or resolved report via /mine/:id', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const owner = await makeUser(store);
+    await makeUser(store, { email: 'other@example.com' });
+    await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
+
+    const pending = await makeReport(store, category.id, owner.id, {
+      moderationStatus: 'PENDING',
+    });
+
+    const ownerToken = await login(app);
+    const otherToken = await login(app, 'other@example.com');
+    const adminToken = await login(app, 'admin@example.com');
+
+    expect((await request(app).get(`/api/reports/mine/${pending.id}`)).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .get(`/api/reports/mine/${pending.id}`)
+          .set('Authorization', `Bearer ${otherToken}`)
+      ).status
+    ).toBe(403);
+
+    const ownerResponse = await request(app)
+      .get(`/api/reports/mine/${pending.id}`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ownerResponse.status).toBe(200);
+    expect(ownerResponse.body.report.id).toBe(pending.id);
+    expect(ownerResponse.body.report.ownerId).toBe(owner.id);
+
+    const adminResponse = await request(app)
+      .get(`/api/reports/mine/${pending.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminResponse.status).toBe(200);
+    expect(adminResponse.body.report.id).toBe(pending.id);
+  });
+
+  it('lets the owner or an admin mark an approved report as resolved and hides it publicly', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    const owner = await makeUser(store);
+    await makeUser(store, { email: 'other@example.com' });
+    await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
+
+    const approvedByOwner = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce approuvée 1',
+      moderationStatus: 'APPROVED',
+    });
+    const approvedForAdmin = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce approuvée 2',
+      moderationStatus: 'APPROVED',
+    });
+    const pending = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce en attente',
+      moderationStatus: 'PENDING',
+    });
+    const rejected = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce refusée',
+      moderationStatus: 'REJECTED',
+    });
+    const deleted = await makeReport(store, category.id, owner.id, {
+      title: 'Annonce supprimée',
+      moderationStatus: 'APPROVED',
+    });
+    await store.softDeleteReport(deleted.id);
+
+    const ownerToken = await login(app);
+    const otherToken = await login(app, 'other@example.com');
+    const adminToken = await login(app, 'admin@example.com');
+
+    const unauth = await request(app).patch(`/api/reports/${approvedByOwner.id}/resolve`);
+    expect(unauth.status).toBe(401);
+
+    const otherForbidden = await request(app)
+      .patch(`/api/reports/${approvedByOwner.id}/resolve`)
+      .set('Authorization', `Bearer ${otherToken}`);
+    expect(otherForbidden.status).toBe(403);
+
+    const pendingRejected = await request(app)
+      .patch(`/api/reports/${pending.id}/resolve`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(pendingRejected.status).toBe(400);
+    expect(pendingRejected.body.error.code).toBe('REPORT_NOT_APPROVED');
+
+    const rejectedReport = await request(app)
+      .patch(`/api/reports/${rejected.id}/resolve`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(rejectedReport.status).toBe(400);
+    expect(rejectedReport.body.error.code).toBe('REPORT_NOT_APPROVED');
+
+    const deletedReport = await request(app)
+      .patch(`/api/reports/${deleted.id}/resolve`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(deletedReport.status).toBe(404);
+
+    const ownerResolved = await request(app)
+      .patch(`/api/reports/${approvedByOwner.id}/resolve`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ownerResolved.status).toBe(200);
+    expect(ownerResolved.body.report.resolutionStatus).toBe('RESOLVED');
+
+    const ownerResolvedAgain = await request(app)
+      .patch(`/api/reports/${approvedByOwner.id}/resolve`)
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(ownerResolvedAgain.status).toBe(200);
+    expect(ownerResolvedAgain.body.report.resolutionStatus).toBe('RESOLVED');
+
+    const publicList = await request(app).get('/api/reports');
+    expect(publicList.body.items.map((item: { id: string }) => item.id)).not.toContain(
+      approvedByOwner.id
+    );
+    expect((await request(app).get(`/api/reports/${approvedByOwner.id}`)).status).toBe(404);
+
+    const mineList = await request(app)
+      .get('/api/reports/mine')
+      .set('Authorization', `Bearer ${ownerToken}`);
+    expect(mineList.body.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: approvedByOwner.id,
+          resolutionStatus: 'RESOLVED',
+        }),
+      ])
+    );
+
+    const adminResolved = await request(app)
+      .patch(`/api/reports/${approvedForAdmin.id}/resolve`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminResolved.status).toBe(200);
+    expect(adminResolved.body.report.resolutionStatus).toBe('RESOLVED');
+    expect((await request(app).get(`/api/reports/${approvedForAdmin.id}`)).status).toBe(404);
   });
 
 });

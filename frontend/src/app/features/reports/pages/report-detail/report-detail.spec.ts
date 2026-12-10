@@ -26,7 +26,10 @@ describe('ReportDetail', () => {
     await TestBed.configureTestingModule({
       imports: [ReportDetail],
       providers: [
-        provideRouter([{ path: 'search', component: SearchRouteStub }]),
+        provideRouter([
+          { path: 'search', component: SearchRouteStub },
+          { path: 'my-reports', component: SearchRouteStub },
+        ]),
         ...provideApiTesting(),
         {
           provide: ActivatedRoute,
@@ -130,6 +133,63 @@ describe('ReportDetail', () => {
     expect(confirm).toHaveBeenCalledOnce();
     expect(request.request.method).toBe('DELETE');
     request.flush(null);
+    confirm.mockRestore();
+  });
+
+  it('allows the owner to mark an approved report as resolved', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set(TEST_USER);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fixture = TestBed.createComponent(ReportDetail);
+
+    flushCategories(http);
+    http.expectOne(`${API_URL}/reports/report-1`).flush({
+      report: sampleReport({ id: 'report-1', ownerId: TEST_USER.id }),
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Marquer comme résolu');
+    fixture.componentInstance.resolveReport();
+
+    const request = http.expectOne(`${API_URL}/reports/report-1/resolve`);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(request.request.method).toBe('PATCH');
+    request.flush({
+      report: sampleReport({
+        id: 'report-1',
+        resolutionStatus: 'RESOLVED',
+      }),
+    });
+    confirm.mockRestore();
+  });
+
+  it('allows an admin to mark another user\'s approved report as resolved', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set({ ...TEST_USER, id: 'admin-1', role: 'ADMIN' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const fixture = TestBed.createComponent(ReportDetail);
+
+    flushCategories(http);
+    http.expectOne(`${API_URL}/reports/report-1`).flush({
+      report: sampleReport({ id: 'report-1', ownerId: 'someone-else' }),
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Marquer comme résolu');
+    fixture.componentInstance.resolveReport();
+
+    const request = http.expectOne(`${API_URL}/reports/report-1/resolve`);
+    expect(request.request.method).toBe('PATCH');
+    request.flush({
+      report: sampleReport({
+        id: 'report-1',
+        resolutionStatus: 'RESOLVED',
+      }),
+    });
     confirm.mockRestore();
   });
 });

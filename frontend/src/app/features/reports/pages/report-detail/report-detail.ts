@@ -30,12 +30,22 @@ export class ReportDetail {
   readonly report = signal<Report | null>(null);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly resolving = signal(false);
   readonly deleting = signal(false);
   readonly deleteError = signal<string | null>(null);
   readonly canManage = computed(() => {
     const report = this.report();
     const user = this.auth.currentUser();
     return Boolean(report && user && (report.ownerId === user.id || user.role === 'ADMIN'));
+  });
+  readonly canResolve = computed(() => {
+    const report = this.report();
+    return Boolean(
+      report &&
+        this.canManage() &&
+        report.moderationStatus === 'APPROVED' &&
+        report.resolutionStatus !== 'RESOLVED'
+    );
   });
 
   protected readonly icon = reportIcon;
@@ -56,9 +66,39 @@ export class ReportDetail {
     return this.categoriesApi.nameFor(id);
   }
 
+  resolveReport(): void {
+    const report = this.report();
+    if (!report || !this.canResolve() || this.resolving() || this.deleting()) return;
+    if (
+      !window.confirm(
+        'Marquer cette annonce comme résolue ? Elle disparaîtra des résultats publics.'
+      )
+    ) {
+      return;
+    }
+
+    this.resolving.set(true);
+    this.deleteError.set(null);
+    this.reportsApi
+      .resolve(report.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          const isOwner = report.ownerId === this.auth.currentUser()?.id;
+          void this.router.navigate([isOwner ? '/my-reports' : '/search']);
+        },
+        error: (error: unknown) => {
+          this.deleteError.set(
+            apiErrorMessage(error, 'Impossible de marquer cette annonce comme résolue.')
+          );
+          this.resolving.set(false);
+        },
+      });
+  }
+
   deleteReport(): void {
     const report = this.report();
-    if (!report || !this.canManage() || this.deleting()) return;
+    if (!report || !this.canManage() || this.deleting() || this.resolving()) return;
     if (!window.confirm('Supprimer cette annonce ? Cette action est irréversible.')) return;
 
     this.deleting.set(true);

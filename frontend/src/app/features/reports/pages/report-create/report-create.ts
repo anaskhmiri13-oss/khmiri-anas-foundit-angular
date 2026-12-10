@@ -74,7 +74,7 @@ export class ReportCreate {
 
   private loadReport(id: string): void {
     this.loading.set(true);
-    this.reportsApi.get(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reportsApi.getMine(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (report) => {
         const user = this.auth.currentUser();
         if (report.ownerId !== user?.id && user?.role !== 'ADMIN') {

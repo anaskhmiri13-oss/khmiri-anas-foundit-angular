@@ -241,6 +241,44 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/reports/mine': {
+      get: {
+        tags: ['Reports'],
+        operationId: 'listMyReports',
+        summary: 'List reports owned by the authenticated user',
+        description: 'Requires an active authenticated account. Returns all non-deleted reports authored by the current user (LOST, FOUND, PENDING, APPROVED, REJECTED, OPEN, IN_PROGRESS, RESOLVED), ordered newest first.',
+        security: bearer,
+        parameters: [
+          { name: 'q', in: 'query', description: 'Case-insensitive substring search in title, description, city and country.', schema: { type: 'string' } },
+          { name: 'type', in: 'query', description: 'Report type; other values are ignored rather than rejected.', schema: { type: 'string', enum: ['LOST', 'FOUND'] } },
+          { name: 'categoryId', in: 'query', description: 'Exact category identifier.', schema: { type: 'string' } },
+          { name: 'country', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
+          { name: 'city', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
+          { name: 'moderationStatus', in: 'query', description: 'Moderation status filter.', schema: { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] } },
+          { name: 'resolutionStatus', in: 'query', description: 'Resolution status filter.', schema: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED'] } },
+          { name: 'page', in: 'query', description: 'Defaults to 1; truncated and clamped to 1–10000.', schema: { type: 'integer', default: 1, minimum: 1, maximum: 10000 } },
+          { name: 'pageSize', in: 'query', description: 'Defaults to 20; truncated and clamped to 1–50.', schema: { type: 'integer', default: 20, minimum: 1, maximum: 50 } },
+        ],
+        responses: {
+          '200': response('Authenticated user reports and pagination metadata.', ref('ReportListResponse')),
+          ...errors('Unauthorized', 'Forbidden', 'InternalServerError'),
+        },
+      },
+    },
+    '/api/reports/mine/{id}': {
+      parameters: idParameter('Report'),
+      get: {
+        tags: ['Reports'],
+        operationId: 'getMyReport',
+        summary: 'Get a non-deleted report for its owner or an administrator',
+        description: 'Requires an active authenticated account that owns the report or has the ADMIN role. Returns the report regardless of moderation or resolution status so owners can manage pending, rejected or resolved reports.',
+        security: bearer,
+        responses: {
+          '200': response('Report detail.', ref('ReportDetailEnvelope')),
+          ...errors('Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+    },
     '/api/reports/{id}': {
       parameters: idParameter('Report'),
       get: {
@@ -293,6 +331,20 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/reports/{id}/resolve': {
+      parameters: idParameter('Report'),
+      patch: {
+        tags: ['Reports'],
+        operationId: 'resolveReport',
+        summary: 'Mark an approved report as resolved',
+        description: 'Requires an active authenticated account that owns the report or has the ADMIN role. Only APPROVED reports can be marked as RESOLVED (returns 400 REPORT_NOT_APPROVED otherwise). Resolved reports remain visible in GET /api/reports/mine but disappear from public list and detail routes.',
+        security: bearer,
+        responses: {
+          '200': response('Report marked as resolved.', ref('ReportEnvelope')),
+          ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -300,7 +352,7 @@ export const openApiSpec = {
     },
     responses: {
       BadRequest: response(
-        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE).',
+        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE, REPORT_NOT_APPROVED).',
         ref('ErrorResponse')
       ),
       Unauthorized: response(

@@ -36,7 +36,21 @@
         @if (canManage()) {
           <div class="detail-card__actions">
             <a [routerLink]="['/reports', report.id, 'edit']">Modifier</a>
-            <button type="button" [disabled]="deleting()" (click)="deleteReport()">
+            @if (canResolve()) {
+              <button
+                type="button"
+                class="detail-card__resolve"
+                [disabled]="resolving() || deleting()"
+                (click)="resolveReport()"
+              >
+                {{ resolving() ? 'Validation…' : 'Marquer comme résolu' }}
+              </button>
+            }
+            <button
+              type="button"
+              [disabled]="deleting() || resolving()"
+              (click)="deleteReport()"
+            >
               {{ deleting() ? 'Suppression…' : 'Supprimer' }}
             </button>
           </div>

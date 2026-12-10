@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { requireAdmin, requireAuth, type AuthedRequest } from './auth.js';
 import { asyncHandler, badRequest, forbidden, notFound, pathParam } from './errors.js';
 import type { Store } from './store.js';
-import type { ItemType, ReportRecord, ReportFilters } from './types.js';
+import type {
+  ItemType,
+  ModerationStatus,
+  ReportFilters,
+  ReportRecord,
+  ResolutionStatus,
+  UserReportFilters,
+} from './types.js';
 
 const createSchema = z.object({
   title: z.string().trim().min(5).max(160),
@@ -49,36 +56,82 @@ function isOwnerOrAdmin(report: ReportRecord, auth: { userId: string; role: stri
   return report.userId === auth.userId || auth.role === 'ADMIN';
 }
 
+function parseReportFilters(query: Record<string, unknown>): ReportFilters {
+  return {
+    q: typeof query.q === 'string' ? query.q : undefined,
+    type:
+      query.type === 'LOST' || query.type === 'FOUND'
+        ? (query.type as ItemType)
+        : undefined,
+    categoryId: typeof query.categoryId === 'string' ? query.categoryId : undefined,
+    country: typeof query.country === 'string' ? query.country : undefined,
+    city: typeof query.city === 'string' ? query.city : undefined,
+  };
+}
+
+function parseEnumParam<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return typeof value === 'string' && allowed.includes(value as T) ? (value as T) : undefined;
+}
+
+function paginateReports(reports: ReportRecord[], query: Record<string, unknown>) {
+  const page = parsePositiveInt(query.page, 1, 10_000);
+  const pageSize = parsePositiveInt(query.pageSize, 20, 50);
+  const start = (page - 1) * pageSize;
+
+  return {
+    items: reports.slice(start, start + pageSize).map(publicReport),
+    total: reports.length,
+    page,
+    pageSize,
+  };
+}
+
 export function reportsRouter(store: Store): Router {
   const router = Router();
 
   router.get(
     '/',
     asyncHandler(async (req, res) => {
-      const filters: ReportFilters = {
-        q: typeof req.query.q === 'string' ? req.query.q : undefined,
-        type:
-          req.query.type === 'LOST' || req.query.type === 'FOUND'
-            ? (req.query.type as ItemType)
-            : undefined,
-        categoryId:
-          typeof req.query.categoryId === 'string' ? req.query.categoryId : undefined,
-        country:
-          typeof req.query.country === 'string' ? req.query.country : undefined,
-        city: typeof req.query.city === 'string' ? req.query.city : undefined,
+      const filters = parseReportFilters(req.query);
+      const reports = await store.listReports(filters);
+      res.json(paginateReports(reports, req.query));
+    })
+  );
+
+  router.get(
+    '/mine',
+    requireAuth(store),
+    asyncHandler(async (req, res) => {
+      const auth = (req as AuthedRequest).auth;
+      const filters: UserReportFilters = {
+        ...parseReportFilters(req.query),
+        moderationStatus: parseEnumParam<ModerationStatus>(req.query.moderationStatus, [
+          'PENDING',
+          'APPROVED',
+          'REJECTED',
+        ]),
+        resolutionStatus: parseEnumParam<ResolutionStatus>(req.query.resolutionStatus, [
+          'OPEN',
+          'IN_PROGRESS',
+          'RESOLVED',
+        ]),
       };
 
-      const page = parsePositiveInt(req.query.page, 1, 10_000);
-      const pageSize = parsePositiveInt(req.query.pageSize, 20, 50);
-      const reports = await store.listReports(filters);
-      const start = (page - 1) * pageSize;
+      const reports = await store.listUserReports(auth.userId, filters);
+      res.json(paginateReports(reports, req.query));
+    })
+  );
 
-      res.json({
-        items: reports.slice(start, start + pageSize).map(publicReport),
-        total: reports.length,
-        page,
-        pageSize,
-      });
+  router.get(
+    '/mine/:id',
+    requireAuth(store),
+    asyncHandler(async (req, res) => {
+      const auth = (req as AuthedRequest).auth;
+      const report = await store.findReportById(pathParam(req, 'id'));
+      if (!report || report.deletedAt) throw notFound('Report not found');
+      if (!isOwnerOrAdmin(report, auth)) throw forbidden();
+
+      res.json({ report: { ...publicReport(report), ownerId: report.userId } });
     })
   );
 
@@ -128,6 +181,30 @@ export function reportsRouter(store: Store): Router {
           await store.updateReport(report.id, { moderationStatus })
         ),
       });
+    })
+  );
+
+  router.patch(
+    '/:id/resolve',
+    requireAuth(store),
+    asyncHandler(async (req, res) => {
+      const auth = (req as AuthedRequest).auth;
+      const report = await store.findReportById(pathParam(req, 'id'));
+      if (!report || report.deletedAt) throw notFound('Report not found');
+      if (!isOwnerOrAdmin(report, auth)) throw forbidden();
+      if (report.moderationStatus !== 'APPROVED') {
+        throw badRequest(
+          'Only approved reports can be marked as resolved',
+          'REPORT_NOT_APPROVED'
+        );
+      }
+
+      const updated =
+        report.resolutionStatus === 'RESOLVED'
+          ? report
+          : await store.updateReport(report.id, { resolutionStatus: 'RESOLVED' });
+
+      res.json({ report: publicReport(updated) });
     })
   );
 

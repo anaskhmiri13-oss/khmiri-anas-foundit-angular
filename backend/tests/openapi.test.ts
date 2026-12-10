@@ -35,10 +35,13 @@ const EXPECTED_OPERATIONS = [
   'DELETE /api/categories/{id}',
   'GET /api/reports',
   'POST /api/reports',
+  'GET /api/reports/mine',
+  'GET /api/reports/mine/{id}',
   'GET /api/reports/{id}',
   'PATCH /api/reports/{id}',
   'DELETE /api/reports/{id}',
   'PATCH /api/reports/{id}/moderation',
+  'PATCH /api/reports/{id}/resolve',
 ];
 
 function operationsOf(document: ApiDocument) {
@@ -146,10 +149,13 @@ describe('OpenAPI document', () => {
       { method: 'DELETE', path: '/api/categories/{id}', requestPath: '/api/categories/unknown', status: 401 },
       { method: 'GET', path: '/api/reports', requestPath: '/api/reports', status: 200 },
       { method: 'POST', path: '/api/reports', requestPath: '/api/reports', status: 401, payload: {} },
+      { method: 'GET', path: '/api/reports/mine', requestPath: '/api/reports/mine', status: 401 },
+      { method: 'GET', path: '/api/reports/mine/{id}', requestPath: '/api/reports/mine/unknown', status: 401 },
       { method: 'GET', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 404 },
       { method: 'PATCH', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 401, payload: {} },
       { method: 'DELETE', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 401 },
       { method: 'PATCH', path: '/api/reports/{id}/moderation', requestPath: '/api/reports/unknown/moderation', status: 401, payload: { moderationStatus: 'APPROVED' } },
+      { method: 'PATCH', path: '/api/reports/{id}/resolve', requestPath: '/api/reports/unknown/resolve', status: 401 },
     ];
 
     expect(probes.map((probe) => `${probe.method} ${probe.path}`)).toEqual(EXPECTED_OPERATIONS);

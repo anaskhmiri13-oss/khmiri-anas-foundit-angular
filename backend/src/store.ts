@@ -8,6 +8,7 @@ import type {
   ReportRecord,
   ResolutionStatus,
   UserRecord,
+  UserReportFilters,
 } from './types.js';
 
 export interface CreateUserInput {
@@ -80,6 +81,7 @@ export interface Store {
   deleteCategory(id: string): Promise<void>;
 
   listReports(filters: ReportFilters): Promise<ReportRecord[]>;
+  listUserReports(userId: string, filters: UserReportFilters): Promise<ReportRecord[]>;
   findReportById(id: string): Promise<ReportRecord | null>;
   createReport(input: CreateReportInput): Promise<ReportRecord>;
   updateReport(id: string, input: UpdateReportInput): Promise<ReportRecord>;
@@ -143,12 +145,11 @@ export class PrismaStore implements Store {
     await prisma.category.delete({ where: { id } });
   }
 
-  async listReports(filters: ReportFilters) {
-    const where: Record<string, unknown> = {
-      moderationStatus: 'APPROVED',
-      resolutionStatus: { not: 'RESOLVED' },
-      deletedAt: null,
-    };
+  private buildReportWhere(
+    baseWhere: Record<string, unknown>,
+    filters: ReportFilters
+  ): Record<string, unknown> {
+    const where: Record<string, unknown> = { ...baseWhere };
 
     if (filters.type) where.type = filters.type;
     if (filters.categoryId) where.categoryId = filters.categoryId;
@@ -162,6 +163,36 @@ export class PrismaStore implements Store {
         { country: { contains: filters.q, mode: 'insensitive' } },
       ];
     }
+
+    return where;
+  }
+
+  async listReports(filters: ReportFilters) {
+    const where = this.buildReportWhere(
+      {
+        moderationStatus: 'APPROVED',
+        resolutionStatus: { not: 'RESOLVED' },
+        deletedAt: null,
+      },
+      filters
+    );
+
+    const reports = await prisma.itemReport.findMany({
+      where: where as never,
+      orderBy: { createdAt: 'desc' },
+    });
+    return reports as unknown as ReportRecord[];
+  }
+
+  async listUserReports(userId: string, filters: UserReportFilters) {
+    const baseWhere: Record<string, unknown> = {
+      userId,
+      deletedAt: null,
+    };
+    if (filters.moderationStatus) baseWhere.moderationStatus = filters.moderationStatus;
+    if (filters.resolutionStatus) baseWhere.resolutionStatus = filters.resolutionStatus;
+
+    const where = this.buildReportWhere(baseWhere, filters);
 
     const reports = await prisma.itemReport.findMany({
       where: where as never,
@@ -280,8 +311,22 @@ export class MemoryStore implements Store {
     await this.record(undefined);
   }
 
-  async listReports(filters: ReportFilters) {
+  private matchesReportFilters(report: ReportRecord, filters: ReportFilters): boolean {
     const query = filters.q?.toLowerCase();
+    return (
+      (!filters.type || report.type === filters.type) &&
+      (!filters.categoryId || report.categoryId === filters.categoryId) &&
+      (!filters.country || report.country.toLowerCase().includes(filters.country.toLowerCase())) &&
+      (!filters.city || report.city.toLowerCase().includes(filters.city.toLowerCase())) &&
+      (!query ||
+        report.title.toLowerCase().includes(query) ||
+        report.description.toLowerCase().includes(query) ||
+        report.city.toLowerCase().includes(query) ||
+        report.country.toLowerCase().includes(query))
+    );
+  }
+
+  async listReports(filters: ReportFilters) {
     return this.record(
       this.reports
         .filter(
@@ -290,18 +335,24 @@ export class MemoryStore implements Store {
             report.resolutionStatus !== 'RESOLVED' &&
             !report.deletedAt
         )
-        .filter((report) => !filters.type || report.type === filters.type)
-        .filter((report) => !filters.categoryId || report.categoryId === filters.categoryId)
-        .filter((report) => !filters.country || report.country.toLowerCase().includes(filters.country.toLowerCase()))
-        .filter((report) => !filters.city || report.city.toLowerCase().includes(filters.city.toLowerCase()))
+        .filter((report) => this.matchesReportFilters(report, filters))
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    );
+  }
+
+  async listUserReports(userId: string, filters: UserReportFilters) {
+    return this.record(
+      this.reports
+        .filter((report) => report.userId === userId && !report.deletedAt)
         .filter(
           (report) =>
-            !query ||
-            report.title.toLowerCase().includes(query) ||
-            report.description.toLowerCase().includes(query) ||
-            report.city.toLowerCase().includes(query) ||
-            report.country.toLowerCase().includes(query)
+            !filters.moderationStatus || report.moderationStatus === filters.moderationStatus
         )
+        .filter(
+          (report) =>
+            !filters.resolutionStatus || report.resolutionStatus === filters.resolutionStatus
+        )
+        .filter((report) => this.matchesReportFilters(report, filters))
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     );
   }

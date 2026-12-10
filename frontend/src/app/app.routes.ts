@@ -34,6 +34,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'my-reports',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/reports/pages/my-reports/my-reports').then(
+            (m) => m.MyReports
+          ),
+      },
+      {
         path: 'reports/create',
         canActivate: [authGuard],
         loadComponent: () =>

@@ -62,3 +62,8 @@ export interface ReportFilters {
   country?: string;
   city?: string;
 }
+
+export interface UserReportFilters extends ReportFilters {
+  moderationStatus?: ModerationStatus;
+  resolutionStatus?: ResolutionStatus;
+}

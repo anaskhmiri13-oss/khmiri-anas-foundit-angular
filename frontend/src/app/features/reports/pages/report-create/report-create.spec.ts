@@ -1,11 +1,13 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { AuthService } from '../../../../core/auth.service';
 import { clearToken, writeToken } from '../../../../core/token-storage';
 import {
   API_URL,
   TEST_CATEGORY,
+  TEST_USER,
   flushCategories,
   provideApiTesting,
   sampleReport,
@@ -226,5 +228,76 @@ describe('ReportCreate without a session', () => {
       'Connectez-vous pour publier une annonce.'
     );
     http.expectNone(`${API_URL}/reports`);
+  });
+});
+
+describe('ReportCreate in edit mode', () => {
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    writeToken('test-token');
+    await TestBed.configureTestingModule({
+      imports: [ReportCreate],
+      providers: [
+        provideRouter([]),
+        ...provideApiTesting(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: 'report-pending' }) },
+          },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    clearToken();
+    http.verify();
+  });
+
+  it('loads an owner pending report via /reports/mine/:id and saves changes', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.currentUser.set(TEST_USER);
+
+    const fixture = TestBed.createComponent(ReportCreate);
+    flushCategories(http);
+    const loadReq = http.expectOne(`${API_URL}/reports/mine/report-pending`);
+    expect(loadReq.request.method).toBe('GET');
+    loadReq.flush({
+      report: sampleReport({
+        id: 'report-pending',
+        ownerId: TEST_USER.id,
+        title: 'Annonce en attente',
+        moderationStatus: 'PENDING',
+      }),
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.form.controls.title.value).toBe(
+      'Annonce en attente'
+    );
+
+    fixture.componentInstance.form.controls.title.setValue(
+      'Annonce en attente modifiée'
+    );
+    fixture.componentInstance.onSubmit();
+
+    const patchReq = http.expectOne(`${API_URL}/reports/report-pending`);
+    expect(patchReq.request.method).toBe('PATCH');
+    expect(patchReq.request.body.title).toBe('Annonce en attente modifiée');
+    patchReq.flush({
+      report: sampleReport({
+        id: 'report-pending',
+        title: 'Annonce en attente modifiée',
+        moderationStatus: 'PENDING',
+      }),
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Annonce modifiée');
+    expect(fixture.nativeElement.textContent).toContain('PENDING');
   });
 });

@@ -34,10 +34,11 @@ describe('Header', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Connexion');
     expect(fixture.nativeElement.textContent).toContain("S'inscrire");
+    expect(fixture.nativeElement.textContent).not.toContain('Mes annonces');
     expect(fixture.nativeElement.textContent).not.toContain('Déconnexion');
   });
 
-  it('shows the member and clears the session on logout', async () => {
+  it('shows the member and Mes annonces link, and clears the session on logout', async () => {
     writeToken('jwt-token');
     const auth = TestBed.inject(AuthService);
     auth.currentUser.set(TEST_USER);
@@ -47,6 +48,7 @@ describe('Header', () => {
     const fixture = TestBed.createComponent(Header);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Bonjour, Anas Khmiri');
+    expect(fixture.nativeElement.textContent).toContain('Mes annonces');
 
     const button = fixture.nativeElement.querySelector(
       'button.header__logout'

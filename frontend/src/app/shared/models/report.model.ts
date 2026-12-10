@@ -40,6 +40,11 @@ export interface ReportQuery {
   pageSize?: number;
 }
 
+export interface MyReportsQuery extends ReportQuery {
+  moderationStatus?: ModerationStatus;
+  resolutionStatus?: ResolutionStatus;
+}
+
 export interface CreateReportPayload {
   title: string;
   description: string;
