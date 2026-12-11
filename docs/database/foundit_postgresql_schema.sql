@@ -1,11 +1,20 @@
--- FoundIt AI — PostgreSQL relational schema
--- Target: PostgreSQL 13+
--- This file describes the initial schema for a fresh database.
--- Apply it once as a migration. Prisma's schema mapping is provided separately.
--- Cross-table business rules are enforced by the Express service in transactions;
--- see docs/database/foundit_relational_model.md.
+-- FoundIt AI - PostgreSQL relational schema (SNAPSHOT DOCUMENTAIRE CONSOLIDE)
+-- Snapshot date: 2026-12-11
+-- Provenance: consolidation documentaire des migrations backend :
+--   1) backend/prisma/migrations/20261130000000_init/migration.sql
+--   2) backend/prisma/migrations/20261211000000_add_private_messaging/migration.sql
+--
+-- IMPORTANT:
+-- - Ce fichier N'EST PAS une migration a executer separement.
+-- - La source d'execution reste les migrations dans backend/prisma/migrations/.
+-- - Il decrit le schema cumulatif (7 tables) pour lecture/documentation.
+-- - Certaines regles metier restent applicatives (handlers/store), pas uniquement SQL.
 
 BEGIN;
+
+-- =========================================================
+-- MIGRATION 1/2 : 20261130000000_init
+-- =========================================================
 
 -- 1. Enumerations
 CREATE TYPE user_role AS ENUM ('MEMBER', 'ADMIN');
@@ -206,5 +215,72 @@ COMMENT ON TABLE claims IS
     'Demandes de mise en relation ; une seule demande ACCEPTED active par annonce.';
 COMMENT ON TABLE content_flags IS
     'Signalements soumis aux administrateurs ; un signalement ne masque pas automatiquement une annonce.';
+
+-- =========================================================
+-- MIGRATION 2/2 : 20261211000000_add_private_messaging
+-- =========================================================
+
+CREATE TABLE conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    item_report_id UUID NOT NULL,
+    owner_id UUID NOT NULL,
+    interested_user_id UUID NOT NULL,
+    last_message_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT conversations_distinct_participants_ck
+        CHECK (owner_id <> interested_user_id),
+    CONSTRAINT conversations_report_interested_user_uk
+        UNIQUE (item_report_id, interested_user_id),
+    CONSTRAINT conversations_item_report_fk
+        FOREIGN KEY (item_report_id) REFERENCES item_reports(id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT conversations_owner_fk
+        FOREIGN KEY (owner_id) REFERENCES users(id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT conversations_interested_user_fk
+        FOREIGN KEY (interested_user_id) REFERENCES users(id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT
+);
+
+CREATE TABLE messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id UUID NOT NULL,
+    sender_id UUID NOT NULL,
+    content TEXT NOT NULL,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT messages_content_nonempty_ck
+        CHECK (length(btrim(content)) > 0),
+    CONSTRAINT messages_conversation_fk
+        FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT,
+    CONSTRAINT messages_sender_fk
+        FOREIGN KEY (sender_id) REFERENCES users(id)
+        ON DELETE RESTRICT ON UPDATE RESTRICT
+);
+
+CREATE INDEX conversations_owner_updated_idx
+    ON conversations (owner_id, updated_at DESC);
+
+CREATE INDEX conversations_interested_updated_idx
+    ON conversations (interested_user_id, updated_at DESC);
+
+CREATE INDEX messages_conversation_created_idx
+    ON messages (conversation_id, created_at ASC);
+
+CREATE INDEX messages_sender_created_idx
+    ON messages (sender_id, created_at DESC);
+
+CREATE TRIGGER conversations_set_updated_at
+    BEFORE UPDATE ON conversations
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+COMMENT ON TABLE conversations IS
+    'Conversations privées entre le propriétaire d''une annonce et un utilisateur intéressé (unicité par annonce et utilisateur intéressé).';
+COMMENT ON TABLE messages IS
+    'Messages échangés dans une conversation privée avec horodatage de lecture.';
 
 COMMIT;

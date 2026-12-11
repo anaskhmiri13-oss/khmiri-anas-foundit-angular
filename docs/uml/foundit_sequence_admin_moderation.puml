@@ -6,7 +6,7 @@ skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 
 actor "Administrateur" as Admin
-boundary "Client HTTP\n(interface admin Angular absente)" as Client
+boundary "Client HTTP\n(pas d'écran Angular de modération)" as Client
 control "Routeur Express\n/api/reports/:id/moderation" as API
 participant "requireAuth + requireAdmin" as Auth
 participant "PrismaStore" as Store
@@ -47,16 +47,15 @@ end
 deactivate API
 
 note over Admin,Client
-  Cette route Express existe, mais le dépôt
-  ne contient pas d'écran Angular de file
-  de modération. L'identifiant du rapport
-  doit être connu par l'appelant.
+  La modération reste disponible uniquement par API,
+  sans écran Angular dédié ni file d'attente PENDING.
+  L'identifiant du signalement doit être connu par l'appelant.
 end note
 
 note over API,DB
-  La route ne liste pas les annonces PENDING
-  et ne réalise pas de suppression.
-  La visibilité publique est recalculée par
-  les règles de GET /api/reports et GET /:id.
+  La route met uniquement à jour moderation_status
+  sans réaliser de suppression.
+  La visibilité publique (GET /api/reports et GET /api/reports/:id)
+  exclut les annonces non APPROVED, RESOLVED ou supprimées.
 end note
 @enduml

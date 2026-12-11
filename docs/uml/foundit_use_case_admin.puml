@@ -1,5 +1,5 @@
 @startuml
-title FoundIt — Cas d'utilisation de l'administrateur
+title FoundIt — Cas d'utilisation de l'administrateur (état actuel)
 left to right direction
 
 skinparam shadowing false
@@ -19,64 +19,55 @@ skinparam usecase {
 
 actor "Administrateur\n(ADMIN)" as Admin
 
-rectangle "Fonctions ADMIN disponibles dans l'API FoundIt" {
-  package "Gestion des catégories" {
-    usecase "Gérer les catégories" as ManageCategories
+rectangle "Fonctions ADMIN FoundIt (API / UI)" {
+  package "Catégories" {
+    usecase "Gérer les catégories\n(UI Angular /admin/categories)" as ManageCategories
+    usecase "Lister les catégories\n(admin)" as ListCategories
     usecase "Créer une catégorie" as CreateCategory
-    usecase "Modifier une catégorie" as UpdateCategory
-    usecase "Activer / désactiver\nune catégorie" as ToggleCategory
-    usecase "Supprimer une catégorie\nsi elle n'est pas utilisée" as DeleteCategory
+    usecase "Modifier / activer-\ndésactiver une catégorie" as UpdateCategory
+    usecase "Supprimer une catégorie\nnon utilisée" as DeleteCategory
   }
 
-  package "Modération des annonces" {
-    usecase "Modifier le statut de\nmodération par identifiant" as ModerateReport
-    usecase "Approuver une annonce" as Approve
-    usecase "Rejeter une annonce" as Reject
-    usecase "Remettre une annonce\nen attente" as ReturnPending
+  package "Signalements (API)" {
+    usecase "Modérer une annonce\npar identifiant" as ModerateReport
+    usecase "Résoudre une annonce" as ResolveReport
   }
 }
 
 Admin -- ManageCategories
 Admin -- ModerateReport
+Admin -- ResolveReport
 
+ListCategories ..> ManageCategories : <<include>>
 CreateCategory ..> ManageCategories : <<extend>>
 UpdateCategory ..> ManageCategories : <<extend>>
-ToggleCategory ..> ManageCategories : <<extend>>
 DeleteCategory ..> ManageCategories : <<extend>>
 
-Approve ..> ModerateReport : <<extend>>
-Reject ..> ModerateReport : <<extend>>
-ReturnPending ..> ModerateReport : <<extend>>
-
 note right of ManageCategories
-  POST /api/categories
-  PATCH /api/categories/:id
-  DELETE /api/categories/:id
-
-  GET /api/categories reste public et
-  retourne uniquement les catégories actives.
-  Les opérations d'écriture exigent un JWT
-  et le rôle ADMIN.
+  Écran Angular présent : /admin/categories (adminGuard).
+  API : GET /api/categories/admin, POST/PATCH/DELETE /api/categories.
+  GET /api/categories (public) retourne les catégories actives.
 end note
 
 note right of ModerateReport
-  PATCH /api/reports/:id/moderation
-  Payload : moderationStatus
-  Valeurs : PENDING, APPROVED, REJECTED.
+  API uniquement : PATCH /api/reports/:id/moderation
+  Payload : moderationStatus = PENDING|APPROVED|REJECTED.
+  Visibilité publique : exclut non APPROVED, RESOLVED et supprimées.
+  Pas d'écran Angular de modération ni file d'attente PENDING.
+end note
 
-  L'identifiant du signalement doit être connu.
-  Aucun endpoint dédié ne retourne la file
-  des annonces PENDING dans cette version.
+note right of ResolveReport
+  API : PATCH /api/reports/:id/resolve (+ UI Angular détail).
+  Propriétaire du signalement ou ADMIN.
+  Annonce obligatoirement APPROVED (400 REPORT_NOT_APPROVED sinon).
+  Action idempotente.
 end note
 
 note bottom of Admin
-  Aucun écran d'administration Angular n'est
-  livré actuellement : ces fonctions existent
-  au niveau de l'API Express.
-
-  La gestion des utilisateurs, les ContentFlags,
-  les statistiques et les demandes Claim ne sont
-  pas exposés par des routes actives.
+  ADMIN hérite aussi des cas du membre authentifié.
+  Non exposés / non implémentés :
+  gestion utilisateurs, ContentFlag, statistiques,
+  workflows Claim, matching IA.
 end note
 
 @enduml

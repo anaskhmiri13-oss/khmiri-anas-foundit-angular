@@ -50,14 +50,14 @@ else Session valide
         API -> Store : createReport(data + userId JWT)
         Store -> DB : INSERT item_reports
         note right of DB
-          moderation_status = PENDING
+          moderation_status = APPROVED
           resolution_status = OPEN
           user_id provient du JWT validé
         end note
         DB --> Store : ItemReport créé
         Store --> API : ReportRecord
         API --> UI : 201 Created + report public
-        UI --> Member : Confirmer la création\net l'attente de modération
+        UI --> Member : Confirmer la création\n(annonce visible publiquement)
       end
     end
     deactivate Store
@@ -68,7 +68,9 @@ deactivate API
 note over Member,DB
   Les types autorisés sont LOST et FOUND.
   L'image est une URL facultative.
-  Une annonce PENDING n'est pas visible
-  dans la recherche ni le détail publics.
+  L'annonce est créée APPROVED / OPEN :
+  elle est immédiatement visible dans la
+  recherche et le détail publics (si non
+  supprimée et non résolue).
 end note
 @enduml

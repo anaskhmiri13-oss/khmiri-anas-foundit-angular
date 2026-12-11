@@ -45,10 +45,6 @@ else Session valide
         end note
       end
       API -> API : Valider itemDate si fournie
-      API -> API : Détecter les champs principaux modifiés
-      opt Rapport APPROVED et champ principal modifié
-        API -> API : Forcer moderationStatus = PENDING
-      end
       API -> Store : updateReport(id, changes)
       Store -> DB : UPDATE item_reports
       DB --> Store : Rapport mis à jour
@@ -82,8 +78,11 @@ end
 deactivate API
 
 note over API,DB
+  La modification ne remet pas automatiquement
+  une annonce APPROVED à PENDING (pas de retour
+  automatique au statut PENDING).
   La suppression ne supprime pas physiquement
-  la ligne : deletedAt est renseigné.
+  la ligne : deletedAt est renseigné (soft delete).
   Les routes publiques excluent ensuite
   le signalement supprimé.
 end note

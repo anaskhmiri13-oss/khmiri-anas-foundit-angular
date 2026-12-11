@@ -1,5 +1,5 @@
 @startuml
-title FoundIt — Diagramme global de cas d'utilisation
+title FoundIt — Diagramme global de cas d'utilisation (état actuel)
 left to right direction
 
 skinparam shadowing false
@@ -30,39 +30,43 @@ skinparam package {
   FontColor #334155
 }
 
-actor "Visiteur" as Visitor
-actor "Membre\n(MEMBER)" as Member
+actor "Visiteur\n(non authentifié)" as Visitor
+actor "Membre authentifié\n(MEMBER)" as Member
 actor "Administrateur\n(ADMIN)" as Admin
 
-Member --|> Visitor
 Admin --|> Member
 
 rectangle "Système FoundIt" {
-  package "Accès public" {
+  package "Consultation publique (Angular + API)" {
     usecase "Consulter la page\nd'accueil" as Home
     usecase "Consulter les annonces\npubliques" as Browse
-    usecase "Rechercher des annonces" as Search
-    usecase "Filtrer les annonces" as Filter
+    usecase "Rechercher / filtrer\nles annonces" as Search
     usecase "Consulter le détail\nd'une annonce" as Details
+  }
+
+  package "Authentification publique (Visiteur)" {
     usecase "Créer un compte" as Register
     usecase "Se connecter" as Login
   }
 
-  package "Espace membre" {
+  package "Espace membre (Angular + API)" {
     usecase "Se déconnecter" as Logout
     usecase "Publier une annonce\nLOST ou FOUND" as Publish
+    usecase "Consulter mes signalements" as MyReports
     usecase "Modifier sa propre annonce" as EditOwn
     usecase "Supprimer sa propre annonce" as DeleteOwn
+    usecase "Résoudre une annonce\n(propriétaire ou ADMIN)" as Resolve
+    usecase "Démarrer / ouvrir une\nconversation privée" as StartConversation
+    usecase "Consulter ses conversations" as ListConversations
+    usecase "Échanger des messages" as SendMessages
+    usecase "Marquer un message\ncomme lu" as ReadMessage
   }
 
-  package "Administration disponible par API" {
+  package "Administration (API + écran catégories)" {
     usecase "Gérer les catégories" as ManageCategories
-    usecase "Ajouter une catégorie" as AddCategory
-    usecase "Modifier une catégorie\nou son état actif" as EditCategory
+    usecase "Créer / modifier / activer-\ndésactiver une catégorie" as UpsertCategory
     usecase "Supprimer une catégorie\nnon utilisée" as DeleteCategory
-    usecase "Modifier le statut de\nmodération d'une annonce" as Moderate
-    usecase "Approuver une annonce" as Approve
-    usecase "Rejeter une annonce" as Reject
+    usecase "Modérer une annonce\n(PENDING/APPROVED/REJECTED)" as Moderate
   }
 }
 
@@ -73,61 +77,85 @@ Visitor -- Details
 Visitor -- Register
 Visitor -- Login
 
+Member -- Home
+Member -- Browse
+Member -- Search
+Member -- Details
 Member -- Logout
 Member -- Publish
+Member -- MyReports
 Member -- EditOwn
 Member -- DeleteOwn
+Member -- Resolve
+Member -- StartConversation
+Member -- ListConversations
+Member -- SendMessages
+Member -- ReadMessage
 
 Admin -- ManageCategories
 Admin -- Moderate
 
-Filter ..> Search : <<extend>>
-AddCategory ..> ManageCategories : <<extend>>
-EditCategory ..> ManageCategories : <<extend>>
+UpsertCategory ..> ManageCategories : <<extend>>
 DeleteCategory ..> ManageCategories : <<extend>>
-Approve ..> Moderate : <<extend>>
-Reject ..> Moderate : <<extend>>
+
+note right of Browse
+  Visibilité publique : exclut les annonces
+  non APPROVED, RESOLVED ou supprimées.
+end note
+
+note right of Login
+  Inscription et connexion sont publiques
+  (non réservées au membre authentifié).
+  La connexion ouvre une session JWT Membre.
+end note
 
 note right of Publish
-  Session Bearer JWT requise.
-  Le backend vérifie que le compte
-  est actif et que la catégorie est active.
-  Une nouvelle annonce est PENDING / OPEN.
+  Session JWT requise.
+  Catégorie existante/active, date non future.
+  Statuts initiaux backend : APPROVED / OPEN.
 end note
 
 note right of EditOwn
-  Le propriétaire authentifié ou ADMIN
-  peut modifier une annonce existante.
-  Une modification d'un champ principal
-  d'une annonce APPROVED la renvoie à PENDING.
+  Propriétaire ou ADMIN.
+  Modification partielle (PATCH).
+  Pas de retour automatique à PENDING.
 end note
 
 note right of DeleteOwn
-  La suppression est logique :
-  deletedAt est renseigné et l'annonce
-  disparaît de la visibilité publique.
+  Propriétaire ou ADMIN.
+  Suppression logique (deletedAt).
+end note
+
+note right of StartConversation
+  Utilisateur connecté, non propriétaire.
+  Annonce APPROVED, OPEN, non supprimée.
+  POST /api/conversations renvoie 409 CONVERSATION_EXISTS
+  si elle existe ; Angular récupère alors l'existante.
 end note
 
 note bottom of ManageCategories
-  GET /api/categories est public et retourne
-  les catégories actives.
-  POST, PATCH et DELETE sont réservés à ADMIN.
-  DELETE est refusé si des annonces utilisent
-  encore la catégorie.
+  UI Angular admin des catégories disponible
+  (/admin/categories, adminGuard).
+  API : GET/POST/PATCH/DELETE /api/categories
+  (+ GET /api/categories/admin).
 end note
 
 note bottom of Moderate
-  Endpoint disponible : PATCH
-  /api/reports/:id/moderation.
-  ADMIN peut fixer PENDING, APPROVED ou REJECTED.
-  Il n'existe pas de route de liste des annonces
-  en attente ni d'écran admin Angular livré.
+  API uniquement : PATCH /api/reports/:id/moderation.
+  Visibilité publique exclut non APPROVED, RESOLVED, supprimées.
+  Sans écran Angular dédié ni file d'attente PENDING.
+end note
+
+note right of Resolve
+  Propriétaire du signalement ou ADMIN.
+  Annonce obligatoirement APPROVED (400 REPORT_NOT_APPROVED sinon).
+  API : PATCH /api/reports/:id/resolve (+ UI Angular), idempotente.
 end note
 
 note bottom of Admin
-  Les fonctions de gestion des utilisateurs,
-  des ContentFlags, des statistiques et les
-  workflows Claim ne sont pas exposés par l'API.
+  Non implémentés / non exposés comme parcours actifs :
+  gestion utilisateurs, ContentFlag, statistiques,
+  workflows Claim, matching IA.
 end note
 
 @enduml
