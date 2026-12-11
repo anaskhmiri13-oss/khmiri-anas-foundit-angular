@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
   CreateReportPayload,
+  MyReportsQuery,
   Report,
   ReportPage,
   ReportQuery,
@@ -15,7 +16,7 @@ export class ReportsService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/reports`;
 
-  list(query: ReportQuery = {}): Observable<ReportPage> {
+  private buildQueryParams(query: MyReportsQuery): HttpParams {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
 
@@ -25,13 +26,36 @@ export class ReportsService {
     if (query.categoryId) params = params.set('categoryId', query.categoryId);
     if (query.country) params = params.set('country', query.country);
     if (query.city) params = params.set('city', query.city);
+    if (query.moderationStatus) {
+      params = params.set('moderationStatus', query.moderationStatus);
+    }
+    if (query.resolutionStatus) {
+      params = params.set('resolutionStatus', query.resolutionStatus);
+    }
+    return params;
+  }
 
-    return this.http.get<ReportPage>(this.baseUrl, { params });
+  list(query: ReportQuery = {}): Observable<ReportPage> {
+    return this.http.get<ReportPage>(this.baseUrl, {
+      params: this.buildQueryParams(query),
+    });
+  }
+
+  listMine(query: MyReportsQuery = {}): Observable<ReportPage> {
+    return this.http.get<ReportPage>(`${this.baseUrl}/mine`, {
+      params: this.buildQueryParams(query),
+    });
   }
 
   get(id: string): Observable<Report> {
     return this.http
       .get<{ report: Report }>(`${this.baseUrl}/${encodeURIComponent(id)}`)
+      .pipe(map((response) => response.report));
+  }
+
+  getMine(id: string): Observable<Report> {
+    return this.http
+      .get<{ report: Report }>(`${this.baseUrl}/mine/${encodeURIComponent(id)}`)
       .pipe(map((response) => response.report));
   }
 
@@ -44,6 +68,12 @@ export class ReportsService {
   update(id: string, payload: UpdateReportPayload): Observable<Report> {
     return this.http
       .patch<{ report: Report }>(`${this.baseUrl}/${encodeURIComponent(id)}`, payload)
+      .pipe(map((response) => response.report));
+  }
+
+  resolve(id: string): Observable<Report> {
+    return this.http
+      .patch<{ report: Report }>(`${this.baseUrl}/${encodeURIComponent(id)}/resolve`, {})
       .pipe(map((response) => response.report));
   }
 

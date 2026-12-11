@@ -21,6 +21,14 @@
       <a routerLink="/reports/create" routerLinkActive="active">
         Publier une annonce
       </a>
+      @if (isLoggedIn()) {
+        <a routerLink="/my-reports" routerLinkActive="active">
+          Mes annonces
+        </a>
+        <a routerLink="/messages" routerLinkActive="active">
+          Mes messages
+        </a>
+      }
       @if (isAdmin()) {
         <a routerLink="/admin/categories" routerLinkActive="active">
           Administration

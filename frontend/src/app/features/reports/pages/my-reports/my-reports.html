@@ -1,0 +1,244 @@
+<section class="page">
+  <div class="heading">
+    <div>
+      <span class="eyebrow">MON ESPACE</span>
+      <h1>Mes <span>annonces</span></h1>
+      <p>
+        Retrouvez toutes vos annonces perdues ou trouvées, suivez leurs statuts
+        et gérez leur visibilité.
+      </p>
+    </div>
+    <a class="create-btn" routerLink="/reports/create">
+      + Publier une annonce
+    </a>
+  </div>
+
+  <div class="filters">
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input
+        type="search"
+        placeholder="Rechercher dans mes annonces (titre, description, ville...)"
+        aria-label="Rechercher dans mes annonces"
+        [value]="searchQuery()"
+        (input)="updateSearchQuery($event)"
+      />
+    </div>
+
+    <div class="filters-row">
+      <div class="field">
+        <label for="my-report-type">Type</label>
+        <select
+          id="my-report-type"
+          [value]="selectedType()"
+          (change)="updateType($event)"
+        >
+          <option value="ALL">Tous les types</option>
+          <option value="LOST">Objets perdus</option>
+          <option value="FOUND">Objets trouvés</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="my-report-moderation">Modération</label>
+        <select
+          id="my-report-moderation"
+          [value]="selectedModeration()"
+          (change)="updateModeration($event)"
+        >
+          <option value="ALL">Tous les statuts</option>
+          <option value="PENDING">En attente</option>
+          <option value="APPROVED">Approuvée</option>
+          <option value="REJECTED">Refusée</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="my-report-resolution">Résolution</label>
+        <select
+          id="my-report-resolution"
+          [value]="selectedResolution()"
+          (change)="updateResolution($event)"
+        >
+          <option value="ALL">Tous les statuts</option>
+          <option value="OPEN">Ouverte</option>
+          <option value="IN_PROGRESS">En cours</option>
+          <option value="RESOLVED">Résolue</option>
+        </select>
+      </div>
+
+      <button
+        type="button"
+        class="reset-btn"
+        (click)="resetFilters()"
+      >
+        Réinitialiser
+      </button>
+    </div>
+  </div>
+
+  @if (actionError()) {
+    <div class="alert alert-err" role="alert">{{ actionError() }}</div>
+  }
+  @if (actionSuccess()) {
+    <div class="alert alert-ok" role="status">{{ actionSuccess() }}</div>
+  }
+
+  <div class="results-head">
+    <div>
+      <h2>Vos déclarations</h2>
+      <p>{{ total() }} annonce(s)</p>
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="empty">
+      <span class="empty-icon">⚠️</span>
+      <h3>Chargement impossible</h3>
+      <p>{{ error() }}</p>
+      <button type="button" (click)="loadReports()">Réessayer</button>
+    </div>
+  } @else if (loading()) {
+    <div class="empty">
+      <span class="empty-icon">⏳</span>
+      <h3>Chargement de vos annonces…</h3>
+    </div>
+  } @else if (reports().length > 0) {
+    <div class="grid">
+      @for (report of reports(); track report.id) {
+        <article class="card">
+          <div class="card-head">
+            <span class="card-icon">{{ icon(report.type) }}</span>
+            <div class="badges">
+              <span
+                class="badge"
+                [class.b-lost]="report.type === 'LOST'"
+                [class.b-found]="report.type === 'FOUND'"
+              >
+                {{ report.type | reportTypeLabel }}
+              </span>
+              <span
+                class="badge"
+                [class.b-pending]="report.moderationStatus === 'PENDING'"
+                [class.b-approved]="report.moderationStatus === 'APPROVED'"
+                [class.b-rejected]="report.moderationStatus === 'REJECTED'"
+              >
+                {{ moderationLabel(report.moderationStatus) }}
+              </span>
+              <span
+                class="badge"
+                [class.b-open]="report.resolutionStatus === 'OPEN'"
+                [class.b-prog]="report.resolutionStatus === 'IN_PROGRESS'"
+                [class.b-res]="report.resolutionStatus === 'RESOLVED'"
+              >
+                {{ resolutionLabel(report.resolutionStatus) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <span class="cat">
+              {{ categoryName(report.categoryId) }}
+            </span>
+            <h3>{{ report.title }}</h3>
+            <p class="desc">{{ report.description }}</p>
+
+            <div class="meta">
+              <span>📍 {{ location(report) }}</span>
+              <span>📅 {{ date(report.itemDate) }}</span>
+            </div>
+
+            @if (!isPubliclyVisible(report)) {
+              <p class="note">
+                @if (report.resolutionStatus === 'RESOLVED') {
+                  Annonce résolue — masquée des résultats publics.
+                } @else if (report.moderationStatus === 'PENDING') {
+                  En attente de validation — non visible publiquement.
+                } @else {
+                  Annonce refusée — non visible publiquement.
+                }
+              </p>
+            }
+
+            <div class="actions">
+              @if (isPubliclyVisible(report)) {
+                <a
+                  class="btn btn-sec"
+                  [routerLink]="['/reports', report.id]"
+                >
+                  Voir
+                </a>
+              }
+              <a
+                class="btn btn-pri"
+                [routerLink]="['/reports', report.id, 'edit']"
+              >
+                Modifier
+              </a>
+              @if (canResolve(report)) {
+                <button
+                  type="button"
+                  class="btn btn-ok"
+                  [disabled]="resolvingId() === report.id || deletingId() === report.id"
+                  (click)="resolveReport(report)"
+                >
+                  {{
+                    resolvingId() === report.id
+                      ? 'Validation…'
+                      : 'Marquer comme résolu'
+                  }}
+                </button>
+              }
+              <button
+                type="button"
+                class="btn btn-del"
+                [disabled]="deletingId() === report.id || resolvingId() === report.id"
+                (click)="deleteReport(report)"
+              >
+                {{
+                  deletingId() === report.id ? 'Suppression…' : 'Supprimer'
+                }}
+              </button>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+      <div class="pager">
+        <button
+          type="button"
+          [disabled]="page() <= 1"
+          (click)="changePage(page() - 1)"
+        >
+          ← Précédent
+        </button>
+        <span>Page {{ page() }} / {{ totalPages() }}</span>
+        <button
+          type="button"
+          [disabled]="page() >= totalPages()"
+          (click)="changePage(page() + 1)"
+        >
+          Suivant →
+        </button>
+      </div>
+    }
+  } @else {
+    <div class="empty">
+      <span class="empty-icon">📭</span>
+      <h3>Aucune annonce trouvée</h3>
+      @if (hasActiveFilters()) {
+        <p>Aucune de vos annonces ne correspond aux filtres sélectionnés.</p>
+        <button type="button" (click)="resetFilters()">
+          Effacer les filtres
+        </button>
+      } @else {
+        <p>Vous n'avez encore publié aucune annonce.</p>
+        <a class="empty-link" routerLink="/reports/create">
+          Publier ma première annonce
+        </a>
+      }
+    </div>
+  }
+</section>

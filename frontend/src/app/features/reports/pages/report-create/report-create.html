@@ -12,9 +12,13 @@
     <div class="success-card">
       <span class="success-card__icon">✅</span>
       <h2>{{ isEditing() ? 'Annonce modifiée' : 'Annonce publiée' }}</h2>
-      @if (report.moderationStatus === 'APPROVED') {
+      @if (report.moderationStatus === 'APPROVED' && report.resolutionStatus !== 'RESOLVED') {
         <p>
           « {{ report.title }} » est enregistrée avec le statut APPROVED et visible immédiatement dans la recherche publique.
+        </p>
+      } @else if (report.resolutionStatus === 'RESOLVED') {
+        <p>
+          « {{ report.title }} » est enregistrée avec le statut RESOLVED et reste visible dans Mes annonces.
         </p>
       } @else {
         <p>
@@ -25,6 +29,7 @@
         @if (!isEditing()) {
           <button type="button" (click)="reset()">Créer une autre annonce</button>
         }
+        <a routerLink="/my-reports">Mes annonces</a>
         <a routerLink="/search">Voir les annonces</a>
       </div>
     </div>
@@ -121,7 +126,7 @@
       </div>
 
       <div class="create-form__actions">
-        <a routerLink="/search">Annuler</a>
+        <a [routerLink]="isEditing() ? '/my-reports' : '/search'">Annuler</a>
         <button type="submit" [disabled]="saving()">
           {{ saving() ? 'Enregistrement…' : (isEditing() ? 'Enregistrer les modifications' : 'Valider l’annonce') }}
         </button>
