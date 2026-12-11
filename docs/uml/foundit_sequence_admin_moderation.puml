@@ -48,7 +48,7 @@ deactivate API
 
 note over Admin,Client
   La modération reste disponible uniquement par API,
-  sans écran Angular dédié ni file d'attente PENDING.
+  écran Angular /admin avec file PENDING.
   L'identifiant du signalement doit être connu par l'appelant.
 end note
 

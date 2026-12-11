@@ -1,7 +1,11 @@
 <article class="report-card">
 
   <div class="report-card__visual">
-    <span class="report-card__icon">{{ icon() }}</span>
+    @if (report().imageUrl) {
+      <img class="report-card__image" [src]="report().imageUrl" [alt]="report().title" loading="lazy" />
+    } @else {
+      <span class="report-card__icon">{{ icon() }}</span>
+    }
 
     <span
       class="report-card__badge"

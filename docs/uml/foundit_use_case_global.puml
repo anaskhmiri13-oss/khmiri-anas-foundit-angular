@@ -112,7 +112,7 @@ end note
 note right of Publish
   Session JWT requise.
   Catégorie existante/active, date non future.
-  Statuts initiaux backend : APPROVED / OPEN.
+  Statuts initiaux backend : PENDING / OPEN.
 end note
 
 note right of EditOwn
@@ -143,7 +143,7 @@ end note
 note bottom of Moderate
   API uniquement : PATCH /api/reports/:id/moderation.
   Visibilité publique exclut non APPROVED, RESOLVED, supprimées.
-  Sans écran Angular dédié ni file d'attente PENDING.
+  Écran Angular /admin avec file PENDING.
 end note
 
 note right of Resolve
@@ -153,9 +153,9 @@ note right of Resolve
 end note
 
 note bottom of Admin
-  Non implémentés / non exposés comme parcours actifs :
-  gestion utilisateurs, ContentFlag, statistiques,
-  workflows Claim, matching IA.
+  Tableau de bord Angular : moderation, gestion utilisateurs,
+  demandes Claim et signalements ContentFlag.
+  Matching IA explicitement hors perimetre.
 end note
 
 @enduml

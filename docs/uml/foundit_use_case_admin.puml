@@ -53,7 +53,7 @@ note right of ModerateReport
   API uniquement : PATCH /api/reports/:id/moderation
   Payload : moderationStatus = PENDING|APPROVED|REJECTED.
   Visibilité publique : exclut non APPROVED, RESOLVED et supprimées.
-  Pas d'écran Angular de modération ni file d'attente PENDING.
+  Écran Angular /admin avec modération et file PENDING.
 end note
 
 note right of ResolveReport
@@ -64,10 +64,9 @@ note right of ResolveReport
 end note
 
 note bottom of Admin
-  ADMIN hérite aussi des cas du membre authentifié.
-  Non exposés / non implémentés :
-  gestion utilisateurs, ContentFlag, statistiques,
-  workflows Claim, matching IA.
+  Tableau de bord Angular : moderation, gestion utilisateurs,
+  demandes Claim et signalements ContentFlag.
+  Matching IA explicitement hors perimetre.
 end note
 
 @enduml

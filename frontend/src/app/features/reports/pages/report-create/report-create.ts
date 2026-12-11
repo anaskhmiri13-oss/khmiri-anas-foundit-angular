@@ -50,6 +50,9 @@ export class ReportCreate {
   readonly loading = signal(false);
   readonly isEditing = signal(false);
   readonly canEdit = signal(true);
+  readonly imagePreview = signal<string | null>(null);
+  readonly imageError = signal<string | null>(null);
+  private selectedImage: string | null = null;
   private reportId: string | null = null;
 
   readonly form = this.fb.nonNullable.group({
@@ -93,6 +96,7 @@ export class ReportCreate {
           locationDetail: report.locationDetails ?? '',
           date: report.itemDate.slice(0, 10),
         });
+        this.imagePreview.set(report.imageUrl);
         this.loading.set(false);
       },
       error: (error: unknown) => {
@@ -127,6 +131,7 @@ export class ReportCreate {
       city: value.city.trim(),
       ...(locationDetails ? { locationDetails } : {}),
       itemDate: value.date,
+      ...(this.selectedImage ? { imageUrl: this.selectedImage } : {}),
     };
     const request = this.reportId
       ? this.reportsApi.update(this.reportId, payload)
@@ -144,9 +149,39 @@ export class ReportCreate {
     });
   }
 
+  onImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    this.imageError.set(null);
+    if (!file) return;
+    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!supportedTypes.includes(file.type)) {
+      this.imageError.set('Choisissez une image JPEG, PNG ou WebP.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      this.imageError.set('La taille maximale est de 512 Ko.');
+      input.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        this.selectedImage = reader.result;
+        this.imagePreview.set(reader.result);
+      }
+    };
+    reader.onerror = () => this.imageError.set('Impossible de lire cette image.');
+    reader.readAsDataURL(file);
+  }
+
   reset(): void {
     this.form.reset({ type: 'LOST', country: 'Tunisie', categoryId: '' });
     this.submittedReport.set(null);
     this.error.set(null);
+    this.selectedImage = null;
+    this.imagePreview.set(null);
+    this.imageError.set(null);
   }
 }

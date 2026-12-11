@@ -39,7 +39,7 @@ describe('Search', () => {
         ],
         total: 2,
         page: 1,
-        pageSize: 50,
+        pageSize: 12,
       });
     fixture.detectChanges();
 
@@ -51,7 +51,7 @@ describe('Search', () => {
     for (const [key, value] of Object.entries(expectedParams)) {
       expect(request.request.params.get(key)).toBe(value);
     }
-    request.flush({ items: [], total: 0, page: 1, pageSize: 50 });
+    request.flush({ items: [], total: 0, page: 1, pageSize: 12 });
   }
 
   it('shows the reports returned by the API', async () => {
@@ -84,7 +84,7 @@ describe('Search', () => {
       items: [sampleReport({ id: 'report-1' })],
       total: 1,
       page: 1,
-      pageSize: 50,
+      pageSize: 12,
     });
     fixture.detectChanges();
 
@@ -174,7 +174,7 @@ describe('Search', () => {
     expect(request.request.params.get('categoryId')).toBeNull();
     expect(request.request.params.get('country')).toBeNull();
     expect(request.request.params.get('city')).toBeNull();
-    request.flush({ items: [], total: 0, page: 1, pageSize: 50 });
+    request.flush({ items: [], total: 0, page: 1, pageSize: 12 });
 
     expect(fixture.componentInstance.searchQuery()).toBe('');
     expect(fixture.componentInstance.selectedType()).toBe('ALL');

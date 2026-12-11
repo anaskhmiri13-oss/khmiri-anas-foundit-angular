@@ -4,27 +4,21 @@ Dépôt GitHub : `anaskhmiri13-oss/khmiri-anas-foundit-angular` (branche `feat/p
 
 FoundIt est une application web full-stack permettant de publier et consulter des annonces d'objets perdus (`LOST`) ou trouvés (`FOUND`), de rechercher des annonces, et d'échanger via une messagerie privée liée à une annonce. Le projet inclut aussi un périmètre documentaire (UML, base de données, cahier des charges, rapport et présentation).
 
-> État actuel (branche `feat/private-messaging`) : le MVP applicatif est implémenté (Angular + API Express/TypeScript + PostgreSQL/Prisma + Docker). **Le matching IA est définitivement exclu** de cette version ; les workflows Claim et ContentFlag ne sont pas implémentés comme parcours actifs.
+> Etat actuel : Angular, API Express, PostgreSQL/Prisma, Docker et Nginx. Les parcours de restitution Claim, ContentFlag, moderation et administration sont actifs. Matching IA explicitement hors perimetre; aucun service de matching IA n est present.
 
 ## Fonctionnalités actuelles
 
 ### Disponibles dans Angular (frontend)
-- Visiteur (accès public) : accueil, recherche/filtrage public, détail d'annonce (les vues publiques excluent les annonces non `APPROVED`, `RESOLVED` ou supprimées), inscription (`/register`) et connexion (`/login`, endpoints publics non réservés au membre).
-- Membre authentifié (JWT) : restauration de session (`/auth/me`), déconnexion, création d'annonce `LOST`/`FOUND`, « Mes signalements » (liste/détail), modification, suppression logique et résolution (`APPROVED` requise) de ses annonces.
-- Messagerie privée (`/messages`, `/messages/:id`) : création de conversation réservée à un utilisateur connecté non propriétaire pour une annonce `APPROVED`, `OPEN` et non supprimée (l'API renvoie `409 CONVERSATION_EXISTS` si la conversation existe déjà ; Angular récupère alors la conversation existante), échange de messages et marquage comme lu.
-- Administration des catégories (`/admin/categories`, `adminGuard`) : consultation complète (`GET /api/categories/admin`), création, modification, activation/désactivation et suppression si non utilisée.
+- Visiteur : accueil, recherche avec filtres de dates, tri et pagination, detail, inscription et connexion.
+- Membre : gestion des annonces, profil, messagerie et demandes de restitution.
+- Chaque annonce creee passe en moderation PENDING et reste privee jusqu a validation.
+- Administration (/admin) : tableau de bord, moderation, gestion des utilisateurs, demandes Claim et ContentFlag.
+- Administration des categories (/admin/categories).
 
-### Exposées par l'API (backend) sans écran Angular dédié
-- Modération d'annonce : `PATCH /api/reports/:id/moderation` (`ADMIN`), sans écran Angular dédié ni file d'attente `PENDING`.
-- Résolution d'annonce : `PATCH /api/reports/:id/resolve` (propriétaire du signalement ou `ADMIN`, annonce obligatoirement `APPROVED`, action idempotente ; également déclenchable dans Angular depuis le détail d'annonce et « Mes signalements »).
+### Hors perimetre
+- Matching IA : aucun calcul de similarite, service ou endpoint de matching.
 
-### Historiques / non implémentés (à ne pas présenter comme disponibles)
-- Workflows Claim / restitution formalisée.
-- Signalements de contenu (ContentFlag).
-- Matching IA (aucun service/endpoint actif dans cette version).
-- Gestion utilisateurs/statistiques/admin global.
-
-### Architecture Angular (points techniques clés)
+## Architecture Angular (points techniques clés)
 - **Communication composant** : `ReportCard` (`input.required`, `input`, `output`).
 - **Directives** : contrôle de flux (`@if`, `@for`), routage (`routerLink`, `routerLinkActive`), formulaires (`ReactiveFormsModule`) et liaisons de classes (`[class.*]`).
 - **Pipe personnalisé** : `ReportTypeLabelPipe` (`reportTypeLabel`).
@@ -106,8 +100,8 @@ docker compose down
 
 ## Tests unitaires
 
-- **Backend** (`backend/`) : `npm test` (42 tests Vitest / Supertest sur `auth`, `categories`, `reports`, `conversations` et validation OpenAPI).
-- **Frontend** (`frontend/`) : `npx ng test --watch=false` (116 tests Vitest sur les services, guards, interceptor, pipe personnalisé et composants).
+- **Backend** (`backend/`) : `npm test` pour Vitest / Supertest.
+- **Frontend** (`frontend/`) : `npx ng test --watch=false`.
 
 ## Livrables et documentation
 
@@ -128,5 +122,5 @@ Angular, RxJS, Node.js, Express, TypeScript, Prisma ORM, PostgreSQL, Zod, `bcryp
 
 ## Notes
 
-- Les diagrammes de séquence historiques conservés sans suppression dans `docs/uml/` (`foundit_sequence_create_claim.puml`, `foundit_sequence_claim_resolution.puml`, `foundit_sequence_ai_matching.puml`) ne représentent pas des parcours actifs.
+- Les sequences Claim et matching IA restent des documents historiques, pas des implementations de matching. Claim est toutefois un workflow actif; seul le matching IA est hors perimetre.
 - La source de vérité fonctionnelle/API est le code backend + OpenAPI (`docs/api/foundit-api.md`).

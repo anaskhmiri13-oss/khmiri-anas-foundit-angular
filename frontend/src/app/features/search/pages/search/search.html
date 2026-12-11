@@ -75,6 +75,24 @@
         />
       </div>
 
+      <div class="search-panel__filter">
+        <label for="date-from">Depuis le</label>
+        <input id="date-from" type="date" [value]="dateFrom()" (change)="updateDateFrom($event)" />
+      </div>
+      <div class="search-panel__filter">
+        <label for="date-to">Jusqu'au</label>
+        <input id="date-to" type="date" [value]="dateTo()" (change)="updateDateTo($event)" />
+      </div>
+      <div class="search-panel__filter">
+        <label for="report-sort">Trier par</label>
+        <select id="report-sort" [value]="sortBy() + ':' + sortOrder()" (change)="updateSort($event)">
+          <option value="createdAt:desc">Publication la plus récente</option>
+          <option value="createdAt:asc">Publication la plus ancienne</option>
+          <option value="itemDate:desc">Date de perte la plus récente</option>
+          <option value="itemDate:asc">Date de perte la plus ancienne</option>
+        </select>
+      </div>
+
       <button
         type="button"
         class="search-panel__reset"
@@ -132,6 +150,14 @@
       </button>
     </div>
 
+  }
+
+  @if (!loading() && pageCount() > 1) {
+    <nav class="pagination" aria-label="Pagination des annonces">
+      <button type="button" [disabled]="page() <= 1" (click)="changePage(page() - 1)">Précédent</button>
+      <span>Page {{ page() }} sur {{ pageCount() }}</span>
+      <button type="button" [disabled]="page() >= pageCount()" (click)="changePage(page() + 1)">Suivant</button>
+    </nav>
   }
 
 </section>

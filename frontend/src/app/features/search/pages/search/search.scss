@@ -161,6 +161,10 @@
   }
 }
 
+.pagination { display:flex; justify-content:center; align-items:center; gap:18px; margin:28px 0; }
+.pagination button { padding:10px 16px; border:1px solid var(--color-border); border-radius:9px; background:white; color:var(--color-text); font-weight:700; }
+.pagination button:disabled { opacity:.5; cursor:not-allowed; }
+
 .empty-state {
   padding: 60px 24px;
   text-align: center;

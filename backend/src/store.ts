@@ -5,6 +5,12 @@ import type {
   AccountStatus,
   CategoryRecord,
   ConversationFilters,
+  ClaimRecord,
+  ClaimStatus,
+  ClaimType,
+  ContentFlagRecord,
+  FlagReason,
+  FlagStatus,
   ConversationParticipant,
   ConversationRecord,
   ConversationReportSummary,
@@ -27,6 +33,16 @@ function isUuid(value: string): boolean {
 
 function toParticipant(user: { id: string; fullName: string }): ConversationParticipant {
   return { id: user.id, fullName: user.fullName };
+}
+
+function toClaimRecord(value: Record<string, unknown>): ClaimRecord {
+  const { itemReport, ...claim } = value;
+  return { ...claim, ...(itemReport ? { report: itemReport } : {}) } as unknown as ClaimRecord;
+}
+
+function toContentFlagRecord(value: Record<string, unknown>): ContentFlagRecord {
+  const { itemReport, ...flag } = value;
+  return { ...flag, ...(itemReport ? { report: itemReport } : {}) } as unknown as ContentFlagRecord;
 }
 
 function compareConversationRecency(a: ConversationView, b: ConversationView): number {
@@ -144,11 +160,20 @@ export interface CreateMessageInput {
   content: string;
 }
 
+export interface CreateClaimInput {
+  itemReportId: string;
+  claimantId: string;
+  type: ClaimType;
+  message: string;
+  proofDetails?: string;
+}
+
 export interface Store {
   findUserByEmail(email: string): Promise<UserRecord | null>;
   findUserById(id: string): Promise<UserRecord | null>;
   createUser(input: CreateUserInput): Promise<UserRecord>;
   updateUser(id: string, input: UpdateUserInput): Promise<UserRecord>;
+  listUsers(): Promise<UserRecord[]>;
 
   listCategories(includeInactive: boolean): Promise<CategoryRecord[]>;
   findCategoryById(id: string): Promise<CategoryRecord | null>;
@@ -163,6 +188,16 @@ export interface Store {
   createReport(input: CreateReportInput): Promise<ReportRecord>;
   updateReport(id: string, input: UpdateReportInput): Promise<ReportRecord>;
   softDeleteReport(id: string): Promise<void>;
+  listModerationReports(status?: ModerationStatus): Promise<ReportRecord[]>;
+
+  createClaim(input: CreateClaimInput): Promise<ClaimRecord>;
+  listClaims(userId: string | null, side: 'sent' | 'received' | 'all'): Promise<ClaimRecord[]>;
+  changeClaimStatus(id: string, userId: string, role: string, status: 'ACCEPTED' | 'REJECTED' | 'CANCELLED'): Promise<ClaimRecord>;
+  confirmClaim(id: string, userId: string): Promise<ClaimRecord>;
+  createContentFlag(input: { itemReportId: string; reporterId: string; reason: FlagReason; details?: string }): Promise<ContentFlagRecord>;
+  listContentFlags(): Promise<ContentFlagRecord[]>;
+  updateContentFlagStatus(id: string, status: FlagStatus): Promise<ContentFlagRecord>;
+  getAdminSummary(): Promise<Record<string, number>>;
 
   listUserConversations(userId: string, filters?: ConversationFilters): Promise<ConversationView[]>;
   findConversationById(id: string): Promise<ConversationRecord | null>;
@@ -201,6 +236,31 @@ export class PrismaStore implements Store {
       where: { id },
       data: input as never,
     })) as unknown as UserRecord;
+  }
+
+  async listUsers() {
+    return await prisma.user.findMany({ orderBy: { createdAt: 'desc' } }) as unknown as UserRecord[];
+  }
+
+  async getAdminSummary() {
+    const [users, reports, claims, flags] = await Promise.all([
+      prisma.user.groupBy({ by: ['accountStatus'], _count: true }),
+      prisma.itemReport.groupBy({ by: ['type', 'moderationStatus', 'resolutionStatus'], where: { deletedAt: null }, _count: true }),
+      prisma.claim.groupBy({ by: ['status'], _count: true }),
+      prisma.contentFlag.groupBy({ by: ['status'], _count: true }),
+    ]);
+    const count = (rows: Array<{ _count: number }>) => rows.reduce((n, row) => n + row._count, 0);
+    return {
+      activeUsers: count(users.filter(row => row.accountStatus === 'ACTIVE')),
+      suspendedUsers: count(users.filter(row => row.accountStatus === 'SUSPENDED')),
+      totalReports: count(reports),
+      lostReports: count(reports.filter(row => row.type === 'LOST')),
+      foundReports: count(reports.filter(row => row.type === 'FOUND')),
+      pendingReports: count(reports.filter(row => row.moderationStatus === 'PENDING')),
+      resolvedReports: count(reports.filter(row => row.resolutionStatus === 'RESOLVED')),
+      pendingClaims: count(claims.filter(row => row.status === 'PENDING')),
+      pendingFlags: count(flags.filter(row => ['PENDING', 'UNDER_REVIEW'].includes(row.status))),
+    };
   }
 
   async listCategories(includeInactive: boolean) {
@@ -268,9 +328,13 @@ export class PrismaStore implements Store {
       filters
     );
 
+    const dateFilter = filters.dateFrom || filters.dateTo
+      ? { gte: filters.dateFrom, lte: filters.dateTo }
+      : undefined;
+    if (dateFilter) where.itemDate = dateFilter;
     const reports = await prisma.itemReport.findMany({
       where: where as never,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { [filters.sortBy ?? 'createdAt']: filters.sortOrder ?? 'desc' },
     });
     return reports as unknown as ReportRecord[];
   }
@@ -284,10 +348,13 @@ export class PrismaStore implements Store {
     if (filters.resolutionStatus) baseWhere.resolutionStatus = filters.resolutionStatus;
 
     const where = this.buildReportWhere(baseWhere, filters);
+    if (filters.dateFrom || filters.dateTo) {
+      where.itemDate = { gte: filters.dateFrom, lte: filters.dateTo };
+    }
 
     const reports = await prisma.itemReport.findMany({
       where: where as never,
-      orderBy: { createdAt: 'desc' },
+      orderBy: { [filters.sortBy ?? 'createdAt']: filters.sortOrder ?? 'desc' },
     });
     return reports as unknown as ReportRecord[];
   }
@@ -315,6 +382,89 @@ export class PrismaStore implements Store {
       where: { id },
       data: { deletedAt: new Date() },
     });
+  }
+
+  async listModerationReports(status?: ModerationStatus) {
+    return await prisma.itemReport.findMany({
+      where: { deletedAt: null, ...(status ? { moderationStatus: status } : {}) },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    }) as unknown as ReportRecord[];
+  }
+
+  async createClaim(input: CreateClaimInput) {
+    return await prisma.$transaction(async (tx) => {
+      const report = await tx.itemReport.findUnique({ where: { id: input.itemReportId } });
+      if (!report || report.deletedAt) throw notFound('Report not found');
+      if (report.moderationStatus !== 'APPROVED') throw badRequest('Report is not approved', 'REPORT_NOT_APPROVED');
+      if (report.resolutionStatus !== 'OPEN') throw badRequest('Report is not open', 'REPORT_NOT_OPEN');
+      if (report.userId === input.claimantId) throw badRequest('Cannot claim your own report', 'SELF_CLAIM');
+      if ((input.type === 'OWNER_CLAIM' && report.type !== 'FOUND') || (input.type === 'FINDER_SIGNAL' && report.type !== 'LOST')) {
+        throw badRequest('Claim type does not match report type', 'CLAIM_TYPE_MISMATCH');
+      }
+      const existing = await tx.claim.findFirst({ where: { itemReportId: input.itemReportId, claimantId: input.claimantId, status: { in: ['PENDING', 'ACCEPTED'] } } });
+      if (existing) throw conflict('An active claim already exists', 'CLAIM_EXISTS');
+      return await tx.claim.create({
+        data: { ...input },
+        include: { itemReport: { select: { id: true, title: true, type: true, city: true, country: true, userId: true } }, claimant: { select: { id: true, fullName: true } } },
+      }).then(toClaimRecord);
+    });
+  }
+
+  async listClaims(userId: string | null, side: 'sent' | 'received' | 'all') {
+    return await prisma.claim.findMany({
+      where: side === 'all' ? undefined : side === 'sent' ? { claimantId: userId! } : { itemReport: { userId: userId! } },
+      orderBy: { createdAt: 'desc' },
+      include: { itemReport: { select: { id: true, title: true, type: true, city: true, country: true, userId: true } }, claimant: { select: { id: true, fullName: true } } },
+    }).then(rows => rows.map(row => toClaimRecord(row as unknown as Record<string, unknown>)));
+  }
+
+  async changeClaimStatus(id: string, userId: string, role: string, status: 'ACCEPTED' | 'REJECTED' | 'CANCELLED') {
+    return await prisma.$transaction(async (tx) => {
+      const claim = await tx.claim.findUnique({ where: { id }, include: { itemReport: true } });
+      if (!claim) throw notFound('Claim not found');
+      if (status === 'CANCELLED') {
+        if (claim.claimantId !== userId || !['PENDING', 'ACCEPTED'].includes(claim.status)) throw forbidden('Only the claimant can cancel an active claim');
+      } else if ((claim.itemReport.userId !== userId && role !== 'ADMIN') || claim.status !== 'PENDING') {
+        throw forbidden('Only the report owner or administrator can process a pending claim');
+      }
+      await tx.claim.update({ where: { id }, data: { status } });
+      if (status === 'ACCEPTED') await tx.itemReport.update({ where: { id: claim.itemReportId }, data: { resolutionStatus: 'IN_PROGRESS' } });
+      if (status === 'CANCELLED' && claim.status === 'ACCEPTED') await tx.itemReport.update({ where: { id: claim.itemReportId }, data: { resolutionStatus: 'OPEN' } });
+      const updated = await tx.claim.findUniqueOrThrow({ where: { id }, include: { itemReport: { select: { id: true, title: true, type: true, city: true, country: true, userId: true } }, claimant: { select: { id: true, fullName: true } } } });
+      return toClaimRecord(updated as unknown as Record<string, unknown>);
+    });
+  }
+
+  async confirmClaim(id: string, userId: string) {
+    return await prisma.$transaction(async (tx) => {
+      const claim = await tx.claim.findUnique({ where: { id }, include: { itemReport: true } });
+      if (!claim) throw notFound('Claim not found');
+      if (claim.status !== 'ACCEPTED') throw badRequest('Only accepted claims can be confirmed', 'CLAIM_NOT_ACCEPTED');
+      if (claim.claimantId !== userId && claim.itemReport.userId !== userId) throw forbidden('Only claim participants can confirm restitution');
+      const now = new Date();
+      const updated = await tx.claim.update({ where: { id }, data: claim.claimantId === userId ? { claimantConfirmedAt: now } : { ownerConfirmedAt: now } });
+      if (updated.ownerConfirmedAt && updated.claimantConfirmedAt) {
+        await tx.itemReport.update({ where: { id: claim.itemReportId }, data: { resolutionStatus: 'RESOLVED' } });
+        await tx.claim.update({ where: { id }, data: { status: 'COMPLETED' } });
+      }
+      const result = await tx.claim.findUniqueOrThrow({ where: { id }, include: { itemReport: { select: { id: true, title: true, type: true, city: true, country: true, userId: true } }, claimant: { select: { id: true, fullName: true } } } });
+      return toClaimRecord(result as unknown as Record<string, unknown>);
+    });
+  }
+
+  async createContentFlag(input: { itemReportId: string; reporterId: string; reason: FlagReason; details?: string }) {
+    const report = await prisma.itemReport.findUnique({ where: { id: input.itemReportId } });
+    if (!report || report.deletedAt || report.moderationStatus !== 'APPROVED') throw notFound('Public report not found');
+    if (report.userId === input.reporterId) throw badRequest('Cannot flag your own report', 'SELF_FLAG');
+    return toContentFlagRecord(await prisma.contentFlag.create({ data: input, include: { itemReport: { select: { id: true, title: true } } } }) as unknown as Record<string, unknown>);
+  }
+
+  async listContentFlags() {
+    return (await prisma.contentFlag.findMany({ orderBy: [{ createdAt: 'asc' }], include: { itemReport: { select: { id: true, title: true } } } })).map(row => toContentFlagRecord(row as unknown as Record<string, unknown>));
+  }
+
+  async updateContentFlagStatus(id: string, status: FlagStatus) {
+    return toContentFlagRecord(await prisma.contentFlag.update({ where: { id }, data: { status }, include: { itemReport: { select: { id: true, title: true } } } }) as unknown as Record<string, unknown>);
   }
 
   private static readonly participantSelect = {
@@ -658,6 +808,8 @@ export class MemoryStore implements Store {
   readonly reports: ReportRecord[] = [];
   readonly conversations: ConversationRecord[] = [];
   readonly messages: MessageRecord[] = [];
+  readonly claims: ClaimRecord[] = [];
+  readonly contentFlags: ContentFlagRecord[] = [];
 
   private async record<T>(value: T): Promise<T> {
     return value;
@@ -694,6 +846,21 @@ export class MemoryStore implements Store {
     if (!user) throw new Error('User not found');
     Object.assign(user, input, { updatedAt: new Date() });
     return this.record(user);
+  }
+
+  async listUsers() { return this.record([...this.users]); }
+  async getAdminSummary() {
+    return {
+      activeUsers: this.users.filter(u => u.accountStatus === 'ACTIVE').length,
+      suspendedUsers: this.users.filter(u => u.accountStatus === 'SUSPENDED').length,
+      totalReports: this.reports.filter(r => !r.deletedAt).length,
+      lostReports: this.reports.filter(r => !r.deletedAt && r.type === 'LOST').length,
+      foundReports: this.reports.filter(r => !r.deletedAt && r.type === 'FOUND').length,
+      pendingReports: this.reports.filter(r => !r.deletedAt && r.moderationStatus === 'PENDING').length,
+      resolvedReports: this.reports.filter(r => !r.deletedAt && r.resolutionStatus === 'RESOLVED').length,
+      pendingClaims: this.claims.filter(c => c.status === 'PENDING').length,
+      pendingFlags: this.contentFlags.filter(f => ['PENDING', 'UNDER_REVIEW'].includes(f.status)).length,
+    };
   }
 
   async listCategories(includeInactive: boolean) {
@@ -745,6 +912,8 @@ export class MemoryStore implements Store {
       (!filters.categoryId || report.categoryId === filters.categoryId) &&
       (!filters.country || report.country.toLowerCase().includes(filters.country.toLowerCase())) &&
       (!filters.city || report.city.toLowerCase().includes(filters.city.toLowerCase())) &&
+        (!filters.dateFrom || report.itemDate >= filters.dateFrom) &&
+        (!filters.dateTo || report.itemDate <= filters.dateTo) &&
       (!query ||
         report.title.toLowerCase().includes(query) ||
         report.description.toLowerCase().includes(query) ||
@@ -763,7 +932,8 @@ export class MemoryStore implements Store {
             !report.deletedAt
         )
         .filter((report) => this.matchesReportFilters(report, filters))
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .filter(report => (!filters.dateFrom || report.itemDate >= filters.dateFrom) && (!filters.dateTo || report.itemDate <= filters.dateTo))
+        .sort((a, b) => ((filters.sortBy === 'itemDate' ? a.itemDate : a.createdAt).getTime() - (filters.sortBy === 'itemDate' ? b.itemDate : b.createdAt).getTime()) * (filters.sortOrder === 'asc' ? 1 : -1))
     );
   }
 
@@ -780,7 +950,7 @@ export class MemoryStore implements Store {
             !filters.resolutionStatus || report.resolutionStatus === filters.resolutionStatus
         )
         .filter((report) => this.matchesReportFilters(report, filters))
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+        .sort((a, b) => ((filters.sortBy === 'itemDate' ? a.itemDate : a.createdAt).getTime() - (filters.sortBy === 'itemDate' ? b.itemDate : b.createdAt).getTime()) * (filters.sortOrder === 'asc' ? 1 : -1))
     );
   }
 
@@ -825,6 +995,58 @@ export class MemoryStore implements Store {
     report.deletedAt = new Date();
     await this.record(undefined);
   }
+
+  async listModerationReports(status?: ModerationStatus) {
+    return this.record(this.reports.filter(r => !r.deletedAt && (!status || r.moderationStatus === status)).sort((a,b) => a.createdAt.getTime()-b.createdAt.getTime()));
+  }
+
+  async createClaim(input: CreateClaimInput) {
+    const report = this.reports.find(r => r.id === input.itemReportId && !r.deletedAt);
+    if (!report) throw notFound('Report not found');
+    if (report.moderationStatus !== 'APPROVED') throw badRequest('Report is not approved', 'REPORT_NOT_APPROVED');
+    if (report.resolutionStatus !== 'OPEN') throw badRequest('Report is not open', 'REPORT_NOT_OPEN');
+    if (report.userId === input.claimantId) throw badRequest('Cannot claim your own report', 'SELF_CLAIM');
+    if ((input.type === 'OWNER_CLAIM' && report.type !== 'FOUND') || (input.type === 'FINDER_SIGNAL' && report.type !== 'LOST')) throw badRequest('Claim type does not match report type', 'CLAIM_TYPE_MISMATCH');
+    if (this.claims.some(c => c.itemReportId === input.itemReportId && c.claimantId === input.claimantId && ['PENDING','ACCEPTED'].includes(c.status))) throw conflict('An active claim already exists', 'CLAIM_EXISTS');
+    const now = new Date();
+    const claim: ClaimRecord = { id: randomUUID(), ...input, proofDetails: input.proofDetails ?? null, status: 'PENDING', ownerConfirmedAt: null, claimantConfirmedAt: null, createdAt: now, updatedAt: now, report: { id: report.id, title: report.title, type: report.type, city: report.city, country: report.country, userId: report.userId }, claimant: this.getParticipantOrThrow(input.claimantId) };
+    this.claims.push(claim); return this.record(claim);
+  }
+
+  async listClaims(userId: string | null, side: 'sent' | 'received' | 'all') {
+    return this.record(this.claims.filter(c => side === 'all' || (side === 'sent' ? c.claimantId === userId : c.report?.userId === userId)));
+  }
+
+  async changeClaimStatus(id: string, userId: string, role: string, status: 'ACCEPTED' | 'REJECTED' | 'CANCELLED') {
+    const claim = this.claims.find(c => c.id === id); if (!claim) throw notFound('Claim not found');
+    if (status === 'CANCELLED') { if (claim.claimantId !== userId || !['PENDING','ACCEPTED'].includes(claim.status)) throw forbidden(); }
+    else if ((claim.report?.userId !== userId && role !== 'ADMIN') || claim.status !== 'PENDING') throw forbidden();
+    const previous = claim.status; claim.status = status; claim.updatedAt = new Date();
+    const report = this.reports.find(r => r.id === claim.itemReportId);
+    if (report && status === 'ACCEPTED') report.resolutionStatus = 'IN_PROGRESS';
+    if (report && status === 'CANCELLED' && previous === 'ACCEPTED') report.resolutionStatus = 'OPEN';
+    return this.record(claim);
+  }
+
+  async confirmClaim(id: string, userId: string) {
+    const claim = this.claims.find(c => c.id === id); if (!claim) throw notFound('Claim not found');
+    if (claim.status !== 'ACCEPTED') throw badRequest('Only accepted claims can be confirmed', 'CLAIM_NOT_ACCEPTED');
+    if (claim.claimantId !== userId && claim.report?.userId !== userId) throw forbidden();
+    if (claim.claimantId === userId) claim.claimantConfirmedAt = new Date(); else claim.ownerConfirmedAt = new Date();
+    if (claim.claimantConfirmedAt && claim.ownerConfirmedAt) { claim.status = 'COMPLETED'; const report = this.reports.find(r => r.id === claim.itemReportId); if (report) report.resolutionStatus = 'RESOLVED'; }
+    return this.record(claim);
+  }
+
+  async createContentFlag(input: { itemReportId: string; reporterId: string; reason: FlagReason; details?: string }) {
+    const report = this.reports.find(r => r.id === input.itemReportId && !r.deletedAt && r.moderationStatus === 'APPROVED');
+    if (!report) throw notFound('Public report not found');
+    if (report.userId === input.reporterId) throw badRequest('Cannot flag your own report', 'SELF_FLAG');
+    const now = new Date(); const flag: ContentFlagRecord = { id: randomUUID(), ...input, details: input.details ?? null, status: 'PENDING', createdAt: now, updatedAt: now, report: { id: report.id, title: report.title } };
+    this.contentFlags.push(flag); return this.record(flag);
+  }
+
+  async listContentFlags() { return this.record(this.contentFlags); }
+  async updateContentFlagStatus(id: string, status: FlagStatus) { const flag = this.contentFlags.find(f => f.id === id); if (!flag) throw notFound('Flag not found'); flag.status = status; flag.updatedAt = new Date(); return this.record(flag); }
 
   private getParticipantOrThrow(userId: string): ConversationParticipant {
     const user = this.users.find((item) => item.id === userId);

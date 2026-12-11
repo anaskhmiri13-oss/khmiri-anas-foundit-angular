@@ -6,6 +6,7 @@ import { categoriesRouter } from './categories.js';
 import { conversationsRouter } from './conversations.js';
 import { errorHandler } from './errors.js';
 import { reportsRouter } from './reports.js';
+import { workflowsRouter } from './workflows.js';
 import type { Store } from './store.js';
 
 export function createApp(store: Store): Express {
@@ -37,6 +38,7 @@ export function createApp(store: Store): Express {
   app.use('/api/categories', categoriesRouter(store));
   app.use('/api/reports', reportsRouter(store));
   app.use('/api/conversations', conversationsRouter(store));
+  app.use('/api', workflowsRouter(store));
 
   app.get('/api-docs.json', (_req, res) => res.json(openApiSpec));
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));

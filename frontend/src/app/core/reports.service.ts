@@ -26,6 +26,10 @@ export class ReportsService {
     if (query.categoryId) params = params.set('categoryId', query.categoryId);
     if (query.country) params = params.set('country', query.country);
     if (query.city) params = params.set('city', query.city);
+    if (query.dateFrom) params = params.set('dateFrom', query.dateFrom);
+    if (query.dateTo) params = params.set('dateTo', query.dateTo);
+    if (query.sortBy) params = params.set('sortBy', query.sortBy);
+    if (query.sortOrder) params = params.set('sortOrder', query.sortOrder);
     if (query.moderationStatus) {
       params = params.set('moderationStatus', query.moderationStatus);
     }

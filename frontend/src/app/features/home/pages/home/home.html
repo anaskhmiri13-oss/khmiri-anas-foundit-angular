@@ -3,7 +3,7 @@
   <!-- Hero section -->
   <section class="hero">
     <div class="hero__content">
-      <span class="hero__badge">FOUNDIT AI · RETROUVAILLES INTELLIGENTES</span>
+      <span class="hero__badge">FOUNDIT · OBJETS PERDUS ET TROUVÉS</span>
 
       <h1>
         Un objet perdu ?
@@ -56,7 +56,7 @@
 
   <!-- Statistics -->
   <section class="statistics">
-    @for (stat of statistics; track stat.label) {
+    @for (stat of statistics(); track stat.label) {
       <article class="stat-card">
         <span class="stat-card__icon">{{ stat.icon }}</span>
         <div>

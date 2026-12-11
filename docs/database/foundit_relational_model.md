@@ -59,10 +59,10 @@ Les routeurs Express actuellement enregistrés (`backend/src/app.ts`) sont `/api
 | `item_type` | LOST, FOUND | Signalement (actif) |
 | `moderation_status` | PENDING, APPROVED, REJECTED | Modération signalement (actif) |
 | `resolution_status` | OPEN, IN_PROGRESS, RESOLVED | Résolution signalement (actif) |
-| `claim_type` | OWNER_CLAIM, FINDER_SIGNAL | Claim (hérité, non exposé) |
-| `claim_status` | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED | Claim (hérité, non exposé) |
-| `flag_reason` | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER | ContentFlag (hérité, non exposé) |
-| `flag_status` | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED | ContentFlag (hérité, non exposé) |
+| `claim_type` | OWNER_CLAIM, FINDER_SIGNAL | Claim (workflow actif) |
+| `claim_status` | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED | Claim (workflow actif) |
+| `flag_reason` | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER | ContentFlag (workflow actif) |
+| `flag_status` | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED | ContentFlag (workflow actif) |
 
 ## 5. Tables et attributs
 

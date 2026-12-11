@@ -20,9 +20,13 @@
         <p>
           « {{ report.title }} » est enregistrée avec le statut RESOLVED et reste visible dans Mes annonces.
         </p>
+      } @else if (report.moderationStatus === 'PENDING') {
+        <p>
+          « {{ report.title }} » a bien été enregistrée. Elle apparaîtra dans les recherches publiques après validation par un administrateur. Tu peux suivre son statut dans « Mes annonces ».
+        </p>
       } @else {
         <p>
-          « {{ report.title }} » est enregistrée avec le statut {{ report.moderationStatus }} et n'est pas actuellement visible dans la recherche publique.
+          « {{ report.title }} » a été refusée et n'est pas visible dans la recherche publique. Consulte son statut dans « Mes annonces ».
         </p>
       }
       <div class="success-card__actions">
@@ -124,6 +128,15 @@
           }
         </label>
       </div>
+
+      <label>
+        <span>Photo (facultative, JPEG/PNG/WebP, 512 Ko maximum)</span>
+        <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onImageSelected($event)" />
+        @if (imageError()) { <small role="alert">{{ imageError() }}</small> }
+        @if (imagePreview(); as preview) {
+          <img class="create-form__image-preview" [src]="preview" alt="Aperçu de la photo de l’objet" />
+        }
+      </label>
 
       <div class="create-form__actions">
         <a [routerLink]="isEditing() ? '/my-reports' : '/search'">Annuler</a>

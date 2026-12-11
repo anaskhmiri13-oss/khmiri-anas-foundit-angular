@@ -20,12 +20,11 @@ export class Home {
   private readonly reportsApi = inject(ReportsService);
   private readonly categoriesApi = inject(CategoriesService);
 
-  protected readonly statistics = [
-    { value: '1 250+', label: 'Objets retrouvés', icon: '🎯' },
-    { value: '3 800+', label: 'Annonces publiées', icon: '📦' },
-    { value: '850+', label: 'Membres actifs', icon: '👥' },
-    { value: '92 %', label: 'Taux de réussite', icon: '✨' },
-  ];
+  private readonly publicReportCount = signal<number | null>(null);
+  protected readonly statistics = computed(() => {
+    const count = this.publicReportCount();
+    return count === null ? [] : [{ value: String(count), label: 'Annonces publiées', icon: '📦' }];
+  });
 
   protected readonly categories = this.categoriesApi.categories;
   protected readonly recentReports = signal<Report[]>([]);
@@ -50,9 +49,11 @@ export class Home {
       .subscribe({
         next: (page) => {
           this.recentReports.set(page.items);
+          this.publicReportCount.set(page.total);
           this.loading.set(false);
         },
         error: (error: unknown) => {
+          this.publicReportCount.set(null);
           this.error.set(apiErrorMessage(error));
           this.loading.set(false);
         },

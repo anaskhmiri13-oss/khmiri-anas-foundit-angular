@@ -26,6 +26,18 @@ const response = (description: string, schema?: Schema) => ({
   description,
   ...(schema ? { content: json(schema) } : {}),
 });
+const errorResponse = (
+  description: string,
+  examples: Record<string, { summary: string; value: Schema }>
+) => ({
+  description,
+  content: {
+    'application/json': {
+      schema: ref('ErrorResponse'),
+      examples,
+    },
+  },
+});
 const errors = (...names: ErrorName[]) =>
   Object.fromEntries(
     names.map((name) => [
@@ -58,15 +70,19 @@ export const openApiSpec = {
       'Documentation of the Express API routes currently implemented. Protected routes use a JWT returned by POST /api/auth/login. Request bodies are validated with Zod; failures return 400 with code VALIDATION_ERROR and an issues array.',
   },
   servers: [
-    { url: '/', description: 'Same-origin deployment or reverse proxy' },
-    { url: 'http://localhost:3000', description: 'Local development server' },
+    {
+      url: '/',
+      description: 'Same-origin API; requests pass through the current host or reverse proxy.',
+    },
   ],
   tags: [
     { name: 'Health', description: 'Availability probe.' },
-    { name: 'Authentication', description: 'Account creation, login and stateless JWT usage.' },
+    { name: 'Authentication', description: 'Account creation, login, profile updates and stateless JWT usage.' },
     { name: 'Categories', description: 'Public category list and admin-only category management.' },
     { name: 'Reports', description: 'Public lost/found reports, owner management and admin moderation.' },
     { name: 'Conversations', description: 'Private messaging between a report owner and an interested member.' },
+    { name: 'Claims', description: 'Restitution requests between members and their administration.' },
+    { name: 'Moderation', description: 'Content reports and administrator review tools.' },
   ],
   paths: {
     '/api/health': {
@@ -137,6 +153,20 @@ export const openApiSpec = {
           ...errors('Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
         },
       },
+      patch: {
+        tags: ['Authentication'], operationId: 'updateProfile', summary: 'Update the current profile', security: bearer,
+        requestBody: body('ProfileUpdateInput'), responses: { '200': response('Profile updated.', ref('UserEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'InternalServerError') },
+      },
+    },
+    '/api/auth/users': {
+      get: { tags: ['Authentication'], operationId: 'listUsers', summary: 'List users for administrators', security: bearer, 'x-required-role': 'ADMIN', responses: { '200': response('Users.', ref('UserListResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
+    },
+    '/api/auth/users/{id}/status': {
+      parameters: idParameter('User'),
+      patch: { tags: ['Authentication'], operationId: 'updateUserStatus', summary: 'Suspend or reactivate a user', security: bearer, 'x-required-role': 'ADMIN', requestBody: body('UserStatusInput'), responses: { '200': response('User status updated.', ref('UserEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError') } },
+    },
+    '/api/auth/admin/summary': {
+      get: { tags: ['Authentication'], operationId: 'getAdminSummary', summary: 'Get administrator dashboard counts', security: bearer, 'x-required-role': 'ADMIN', responses: { '200': response('Dashboard summary.', ref('AdminSummaryEnvelope')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
     },
     '/api/categories': {
       get: {
@@ -214,13 +244,17 @@ export const openApiSpec = {
         tags: ['Reports'],
         operationId: 'searchReports',
         summary: 'Search public reports',
-        description: 'Returns approved, non-resolved, non-deleted reports ordered newest first. Invalid type values are ignored. page and pageSize are numeric-coerced, truncated and clamped; invalid numeric values use their defaults.',
+        description: 'Returns approved, open, non-deleted reports. Supports text, location, category, date range, sorting and pagination filters.',
         parameters: [
           { name: 'q', in: 'query', description: 'Case-insensitive substring search in title, description, city and country.', schema: { type: 'string' } },
           { name: 'type', in: 'query', description: 'Report type; other values are ignored rather than rejected.', schema: { type: 'string', enum: ['LOST', 'FOUND'] } },
           { name: 'categoryId', in: 'query', description: 'Exact category identifier.', schema: { type: 'string' } },
           { name: 'country', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
           { name: 'city', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
+          { name: 'dateFrom', in: 'query', description: 'Inclusive item date lower bound (YYYY-MM-DD).', schema: { type: 'string', format: 'date' } },
+          { name: 'dateTo', in: 'query', description: 'Inclusive item date upper bound (YYYY-MM-DD).', schema: { type: 'string', format: 'date' } },
+          { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['createdAt', 'itemDate'], default: 'createdAt' } },
+          { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
           { name: 'page', in: 'query', description: 'Defaults to 1; truncated and clamped to 1–10000.', schema: { type: 'integer', default: 1, minimum: 1, maximum: 10000 } },
           { name: 'pageSize', in: 'query', description: 'Defaults to 20; truncated and clamped to 1–50.', schema: { type: 'integer', default: 20, minimum: 1, maximum: 50 } },
         ],
@@ -233,7 +267,7 @@ export const openApiSpec = {
         tags: ['Reports'],
         operationId: 'createReport',
         summary: 'Publish a report',
-        description: 'Requires an active authenticated account and an active category. The authenticated user becomes the owner. New reports are created as APPROVED / OPEN and immediately appear in the public list and detail endpoints. itemDate must be a parsable date that is not in the future.',
+        description: 'Requires an active authenticated account and an active category. The authenticated user becomes the owner. New reports are created as PENDING / OPEN and appear publicly only after administrator approval. itemDate must be a real date that is not in the future.',
         security: bearer,
         requestBody: body('ReportCreateInput'),
         responses: {
@@ -255,6 +289,10 @@ export const openApiSpec = {
           { name: 'categoryId', in: 'query', description: 'Exact category identifier.', schema: { type: 'string' } },
           { name: 'country', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
           { name: 'city', in: 'query', description: 'Case-insensitive substring filter.', schema: { type: 'string' } },
+          { name: 'dateFrom', in: 'query', description: 'Inclusive item date lower bound (YYYY-MM-DD).', schema: { type: 'string', format: 'date' } },
+          { name: 'dateTo', in: 'query', description: 'Inclusive item date upper bound (YYYY-MM-DD).', schema: { type: 'string', format: 'date' } },
+          { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['createdAt', 'itemDate'], default: 'createdAt' } },
+          { name: 'sortOrder', in: 'query', schema: { type: 'string', enum: ['asc', 'desc'], default: 'desc' } },
           { name: 'moderationStatus', in: 'query', description: 'Moderation status filter.', schema: { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] } },
           { name: 'resolutionStatus', in: 'query', description: 'Resolution status filter.', schema: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED'] } },
           { name: 'page', in: 'query', description: 'Defaults to 1; truncated and clamped to 1–10000.', schema: { type: 'integer', default: 1, minimum: 1, maximum: 10000 } },
@@ -265,6 +303,9 @@ export const openApiSpec = {
           ...errors('Unauthorized', 'Forbidden', 'InternalServerError'),
         },
       },
+    },
+    '/api/reports/admin/queue': {
+      get: { tags: ['Reports'], operationId: 'listModerationQueue', summary: 'List reports for administrator moderation', security: bearer, 'x-required-role': 'ADMIN', parameters: [{ name: 'status', in: 'query', schema: { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] } }], responses: { '200': response('Reports in the moderation queue.', ref('ReportItemsResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
     },
     '/api/reports/mine/{id}': {
       parameters: idParameter('Report'),
@@ -296,7 +337,7 @@ export const openApiSpec = {
         tags: ['Reports'],
         operationId: 'updateReport',
         summary: 'Update a report',
-        description: 'Requires an active authenticated account that owns the report or has the ADMIN role. All report properties are optional; an empty object is accepted. An APPROVED report remains APPROVED after edits.',
+        description: 'Requires an active authenticated account that owns the report or has the ADMIN role. All report properties are optional; an empty object is accepted. Editing an approved report returns it to PENDING moderation.',
         security: bearer,
         requestBody: body('ReportUpdateInput'),
         responses: {
@@ -345,6 +386,38 @@ export const openApiSpec = {
           ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
         },
       },
+    },
+    '/api/reports/{reportId}/claims': {
+      parameters: [{ name: 'reportId', in: 'path', required: true, schema: { type: 'string' } }],
+      post: { tags: ['Claims'], operationId: 'createClaim', summary: 'Submit a restitution request', security: bearer, requestBody: body('ClaimCreateInput'), responses: { '201': response('Request created.', ref('ClaimEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'Conflict', 'InternalServerError') } },
+    },
+    '/api/claims/sent': {
+      get: { tags: ['Claims'], operationId: 'listSentClaims', summary: 'List requests submitted by the current user', security: bearer, responses: { '200': response('Submitted requests.', ref('ClaimListResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
+    },
+    '/api/claims/received': {
+      get: { tags: ['Claims'], operationId: 'listReceivedClaims', summary: 'List requests received by the current user', security: bearer, responses: { '200': response('Received requests.', ref('ClaimListResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
+    },
+    '/api/claims/admin': {
+      get: { tags: ['Claims'], operationId: 'listAllClaims', summary: 'List all restitution requests', security: bearer, 'x-required-role': 'ADMIN', responses: { '200': response('All requests.', ref('ClaimListResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
+    },
+    '/api/claims/{id}/status': {
+      parameters: idParameter('Claim'),
+      patch: { tags: ['Claims'], operationId: 'updateClaimStatus', summary: 'Accept, reject or cancel a request', security: bearer, requestBody: body('ClaimStatusInput'), responses: { '200': response('Request status updated.', ref('ClaimEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError') } },
+    },
+    '/api/claims/{id}/confirm': {
+      parameters: idParameter('Claim'),
+      post: { tags: ['Claims'], operationId: 'confirmClaim', summary: 'Confirm successful restitution', security: bearer, responses: { '200': response('Confirmation recorded.', ref('ClaimEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError') } },
+    },
+    '/api/reports/{reportId}/flags': {
+      parameters: [{ name: 'reportId', in: 'path', required: true, schema: { type: 'string' } }],
+      post: { tags: ['Moderation'], operationId: 'createContentFlag', summary: 'Report inappropriate or fraudulent content', security: bearer, requestBody: body('ContentFlagCreateInput'), responses: { '201': response('Content report created.', ref('ContentFlagEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'Conflict', 'InternalServerError') } },
+    },
+    '/api/flags/admin': {
+      get: { tags: ['Moderation'], operationId: 'listContentFlags', summary: 'List content reports for administrators', security: bearer, 'x-required-role': 'ADMIN', responses: { '200': response('Content reports.', ref('ContentFlagListResponse')), ...errors('Unauthorized', 'Forbidden', 'InternalServerError') } },
+    },
+    '/api/flags/{id}/status': {
+      parameters: idParameter('Content flag'),
+      patch: { tags: ['Moderation'], operationId: 'updateContentFlagStatus', summary: 'Update content report status', security: bearer, 'x-required-role': 'ADMIN', requestBody: body('ContentFlagStatusInput'), responses: { '200': response('Content report status updated.', ref('ContentFlagEnvelope')), ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError') } },
     },
     '/api/conversations': {
       get: {
@@ -449,26 +522,82 @@ export const openApiSpec = {
       bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Use the token returned by POST /api/auth/login as a Bearer token.' },
     },
     responses: {
-      BadRequest: response(
-        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE, REPORT_NOT_APPROVED, REPORT_NOT_OPEN, SELF_CONVERSATION, CANNOT_READ_OWN_MESSAGE).',
-        ref('ErrorResponse')
+      BadRequest: errorResponse(
+        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE, REPORT_NOT_APPROVED, REPORT_NOT_OPEN, SELF_CONVERSATION, CANNOT_READ_OWN_MESSAGE, SELF_CLAIM, SELF_FLAG, CLAIM_TYPE_MISMATCH, CLAIM_NOT_ACCEPTED, CANNOT_SUSPEND_SELF).',
+        {
+          validation: {
+            summary: 'Request body validation failed',
+            value: {
+              error: {
+                code: 'VALIDATION_ERROR',
+                message: 'The request body is invalid',
+                issues: [{ path: 'title', message: 'Too small: expected string to have >=5 characters' }],
+              },
+            },
+          },
+          businessRule: {
+            summary: 'Category is in use',
+            value: { error: { code: 'CATEGORY_IN_USE', message: 'Category is still used by reports' } },
+          },
+        }
       ),
-      Unauthorized: response(
+      Unauthorized: errorResponse(
         'Missing, invalid or expired JWT; or invalid login credentials (UNAUTHORIZED).',
-        ref('ErrorResponse')
+        {
+          unauthorized: {
+            summary: 'Authentication required',
+            value: { error: { code: 'UNAUTHORIZED', message: 'Authentication required' } },
+          },
+        }
       ),
-      Forbidden: response(
+      Forbidden: errorResponse(
         'The account is suspended or the caller lacks permission (FORBIDDEN).',
-        ref('ErrorResponse')
+        {
+          forbidden: {
+            summary: 'Permission denied',
+            value: { error: { code: 'FORBIDDEN', message: 'You are not allowed to perform this action' } },
+          },
+        }
       ),
-      NotFound: response('The requested resource was not found (NOT_FOUND).', ref('ErrorResponse')),
-      Conflict: response(
-        'A unique value conflicts with an existing resource (EMAIL_TAKEN, CATEGORY_TAKEN, CONVERSATION_EXISTS, DUPLICATE).',
-        ref('ErrorResponse')
+      NotFound: errorResponse('The requested resource was not found (NOT_FOUND).', {
+        notFound: {
+          summary: 'Resource not found',
+          value: { error: { code: 'NOT_FOUND', message: 'Resource not found' } },
+        },
+      }),
+      Conflict: errorResponse(
+        'A unique value conflicts with an existing resource (EMAIL_TAKEN, CATEGORY_TAKEN, CONVERSATION_EXISTS, CLAIM_EXISTS, DUPLICATE).',
+        {
+          emailTaken: {
+            summary: 'Email already registered',
+            value: { error: { code: 'EMAIL_TAKEN', message: 'Email already registered' } },
+          },
+          categoryTaken: {
+            summary: 'Category already exists',
+            value: { error: { code: 'CATEGORY_TAKEN', message: 'Category name already exists' } },
+          },
+          conversationExists: {
+            summary: 'Conversation already exists',
+            value: { error: { code: 'CONVERSATION_EXISTS', message: 'A conversation already exists for this report and user' } },
+          },
+          claimExists: {
+            summary: 'An active request already exists',
+            value: { error: { code: 'CLAIM_EXISTS', message: 'An active claim already exists' } },
+          },
+          duplicate: {
+            summary: 'Duplicate resource',
+            value: { error: { code: 'DUPLICATE', message: 'A resource with the same unique value already exists' } },
+          },
+        }
       ),
-      InternalServerError: response(
+      InternalServerError: errorResponse(
         'Unexpected server error (INTERNAL_ERROR).',
-        ref('ErrorResponse')
+        {
+          internalError: {
+            summary: 'Unexpected server error',
+            value: { error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error' } },
+          },
+        }
       ),
     },
     schemas: {
@@ -489,13 +618,6 @@ export const openApiSpec = {
                 },
               },
             },
-          },
-        },
-        example: {
-          error: {
-            code: 'VALIDATION_ERROR',
-            message: 'The request body is invalid',
-            issues: [{ path: 'title', message: 'Too small: expected string to have >=5 characters' }],
           },
         },
       },
@@ -521,6 +643,11 @@ export const openApiSpec = {
         },
       },
       UserEnvelope: { type: 'object', required: ['user'], properties: { user: ref('User') } },
+      UserListResponse: { type: 'object', required: ['items'], properties: { items: item('User') } },
+      ProfileUpdateInput: { type: 'object', minProperties: 1, properties: { fullName: { type: 'string', minLength: 2, maxLength: 120 }, phone: { type: 'string', maxLength: 30, nullable: true } } },
+      UserStatusInput: { type: 'object', required: ['accountStatus'], properties: { accountStatus: { type: 'string', enum: ['ACTIVE', 'SUSPENDED'] } } },
+      AdminSummary: { type: 'object', additionalProperties: { type: 'integer' }, description: 'Counts for users, reports, claims and content flags.' },
+      AdminSummaryEnvelope: { type: 'object', required: ['summary'], properties: { summary: ref('AdminSummary') } },
       LoginResponse: { type: 'object', required: ['token', 'user'], properties: { token: { type: 'string' }, user: ref('User') } },
       MessageResponse: { type: 'object', required: ['message'], properties: { message: { type: 'string' } } },
       CategoryCreateInput: {
@@ -552,7 +679,7 @@ export const openApiSpec = {
           city: { type: 'string', minLength: 2, maxLength: 100, description: 'Trimmed.' },
           locationDetails: { type: 'string', maxLength: 500, description: 'Optional; trimmed.' },
           itemDate: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'YYYY-MM-DD; the backend rejects unparsable and future dates.' },
-          imageUrl: { type: 'string', format: 'uri', description: 'Optional URL.' },
+          imageUrl: { type: 'string', format: 'uri', maxLength: 700000, description: 'Optional HTTP(S) URL or JPEG/PNG/WebP data URI (512 KB decoded maximum).' },
         },
       },
       ReportCreateInput: {
@@ -582,6 +709,17 @@ export const openApiSpec = {
           items: item('Report'), total: { type: 'integer' }, page: { type: 'integer' }, pageSize: { type: 'integer' },
         },
       },
+      ReportItemsResponse: { type: 'object', required: ['items'], properties: { items: item('Report') } },
+      ClaimCreateInput: { type: 'object', required: ['type', 'message'], properties: { type: { type: 'string', enum: ['OWNER_CLAIM', 'FINDER_SIGNAL'] }, message: { type: 'string', minLength: 1, maxLength: 3000 }, proofDetails: { type: 'string', maxLength: 3000 } } },
+      ClaimStatusInput: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['ACCEPTED', 'REJECTED', 'CANCELLED'] } } },
+      Claim: { type: 'object', required: ['id', 'type', 'message', 'proofDetails', 'status', 'itemReportId', 'claimantId', 'ownerConfirmedAt', 'claimantConfirmedAt', 'createdAt', 'updatedAt'], properties: { id: { type: 'string' }, type: { type: 'string', enum: ['OWNER_CLAIM', 'FINDER_SIGNAL'] }, message: { type: 'string' }, proofDetails: { type: 'string', nullable: true }, status: { type: 'string', enum: ['PENDING', 'ACCEPTED', 'REJECTED', 'CANCELLED', 'COMPLETED'] }, itemReportId: { type: 'string' }, claimantId: { type: 'string' }, ownerConfirmedAt: { type: 'string', format: 'date-time', nullable: true }, claimantConfirmedAt: { type: 'string', format: 'date-time', nullable: true }, createdAt: { type: 'string', format: 'date-time' }, updatedAt: { type: 'string', format: 'date-time' }, report: { type: 'object' }, claimant: { type: 'object' } } },
+      ClaimEnvelope: { type: 'object', required: ['claim'], properties: { claim: ref('Claim') } },
+      ClaimListResponse: { type: 'object', required: ['items'], properties: { items: item('Claim') } },
+      ContentFlagCreateInput: { type: 'object', required: ['reason'], properties: { reason: { type: 'string', enum: ['SPAM', 'INAPPROPRIATE', 'FRAUD', 'DUPLICATE', 'OTHER'] }, details: { type: 'string', maxLength: 2000 } } },
+      ContentFlagStatusInput: { type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['UNDER_REVIEW', 'ACTION_TAKEN', 'DISMISSED'] } } },
+      ContentFlag: { type: 'object', required: ['id', 'reporterId', 'itemReportId', 'reason', 'details', 'status', 'createdAt', 'updatedAt'], properties: { id: { type: 'string' }, reporterId: { type: 'string' }, itemReportId: { type: 'string' }, reason: { type: 'string', enum: ['SPAM', 'INAPPROPRIATE', 'FRAUD', 'DUPLICATE', 'OTHER'] }, details: { type: 'string', nullable: true }, status: { type: 'string', enum: ['PENDING', 'UNDER_REVIEW', 'ACTION_TAKEN', 'DISMISSED'] }, createdAt: { type: 'string', format: 'date-time' }, updatedAt: { type: 'string', format: 'date-time' }, report: { type: 'object' } } },
+      ContentFlagEnvelope: { type: 'object', required: ['flag'], properties: { flag: ref('ContentFlag') } },
+      ContentFlagListResponse: { type: 'object', required: ['items'], properties: { items: item('ContentFlag') } },
       ConversationCreateInput: {
         type: 'object', required: ['itemReportId'], properties: {
           itemReportId: { type: 'string', format: 'uuid' },

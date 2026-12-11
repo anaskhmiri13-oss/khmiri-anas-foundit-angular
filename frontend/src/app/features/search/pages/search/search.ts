@@ -26,6 +26,13 @@ export class Search {
   readonly selectedCategory = signal('ALL');
   readonly selectedCountry = signal('');
   readonly selectedCity = signal('');
+  readonly dateFrom = signal('');
+  readonly dateTo = signal('');
+  readonly sortBy = signal<'createdAt' | 'itemDate'>('createdAt');
+  readonly sortOrder = signal<'asc' | 'desc'>('desc');
+  readonly page = signal(1);
+  readonly pageSize = 12;
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize)));
 
   readonly categories = this.categoriesApi.categories;
   readonly reports = signal<Report[]>([]);
@@ -50,7 +57,12 @@ export class Search {
       const categoryId = params.get('categoryId') ?? 'ALL';
       const country = (params.get('country') ?? '').trim();
       const city = (params.get('city') ?? '').trim();
-      const key = this.filterKey(q, type ?? 'ALL', categoryId, country, city);
+      const dateFrom = params.get('dateFrom') ?? '';
+      const dateTo = params.get('dateTo') ?? '';
+      const sortBy = params.get('sortBy') === 'itemDate' ? 'itemDate' : 'createdAt';
+      const sortOrder = params.get('sortOrder') === 'asc' ? 'asc' : 'desc';
+      const page = Math.max(1, Number(params.get('page') ?? 1) || 1);
+      const key = this.filterKey(q, type ?? 'ALL', categoryId, country, city, dateFrom, dateTo, sortBy, sortOrder, page);
 
       // applyFilters() already loaded these values before syncing the URL.
       if (key === this.appliedFilterKey) return;
@@ -61,6 +73,11 @@ export class Search {
       this.selectedCategory.set(categoryId);
       this.selectedCountry.set(country);
       this.selectedCity.set(city);
+      this.dateFrom.set(dateFrom);
+      this.dateTo.set(dateTo);
+      this.sortBy.set(sortBy);
+      this.sortOrder.set(sortOrder);
+      this.page.set(page);
 
       this.loadReports();
     });
@@ -71,9 +88,14 @@ export class Search {
     type: string,
     categoryId: string,
     country: string,
-    city: string
+    city: string,
+    dateFrom = '',
+    dateTo = '',
+    sortBy = 'createdAt',
+    sortOrder = 'desc',
+    page = 1
   ): string {
-    return JSON.stringify({ q, type, categoryId, country, city });
+    return JSON.stringify({ q, type, categoryId, country, city, dateFrom, dateTo, sortBy, sortOrder, page });
   }
 
   categoryName(id: string): string {
@@ -93,7 +115,12 @@ export class Search {
           this.selectedCategory() === 'ALL' ? undefined : this.selectedCategory(),
         country: this.selectedCountry().trim() || undefined,
         city: this.selectedCity().trim() || undefined,
-        pageSize: 50,
+        page: this.page(),
+        pageSize: this.pageSize,
+        dateFrom: this.dateFrom() || undefined,
+        dateTo: this.dateTo() || undefined,
+        sortBy: this.sortBy(),
+        sortOrder: this.sortOrder(),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -117,10 +144,15 @@ export class Search {
     const categoryId = this.selectedCategory();
     const country = this.selectedCountry().trim();
     const city = this.selectedCity().trim();
+    const dateFrom = this.dateFrom();
+    const dateTo = this.dateTo();
+    const sortBy = this.sortBy();
+    const sortOrder = this.sortOrder();
+    this.page.set(1);
 
     // Refresh immediately, then keep the URL shareable/bookmarkable. The
     // queryParamMap subscription will see the same key and skip a second call.
-    this.appliedFilterKey = this.filterKey(q, type, categoryId, country, city);
+    this.appliedFilterKey = this.filterKey(q, type, categoryId, country, city, dateFrom, dateTo, sortBy, sortOrder, 1);
     this.loadReports();
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -130,6 +162,11 @@ export class Search {
         categoryId: categoryId === 'ALL' ? null : categoryId,
         country: country || null,
         city: city || null,
+        dateFrom: dateFrom || null,
+        dateTo: dateTo || null,
+        sortBy: sortBy === 'createdAt' ? null : sortBy,
+        sortOrder: sortOrder === 'desc' ? null : sortOrder,
+        page: null,
       },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -172,6 +209,32 @@ export class Search {
     this.selectedCategory.set('ALL');
     this.selectedCountry.set('');
     this.selectedCity.set('');
+    this.dateFrom.set('');
+    this.dateTo.set('');
+    this.sortBy.set('createdAt');
+    this.sortOrder.set('desc');
     this.applyFilters();
+  }
+
+  updateDateFrom(event: Event): void {
+    this.dateFrom.set((event.target as HTMLInputElement).value);
+    this.applyFilters();
+  }
+  updateDateTo(event: Event): void {
+    this.dateTo.set((event.target as HTMLInputElement).value);
+    this.applyFilters();
+  }
+  updateSort(event: Event): void {
+    const [sortBy, sortOrder] = (event.target as HTMLSelectElement).value.split(':');
+    this.sortBy.set(sortBy as 'createdAt' | 'itemDate');
+    this.sortOrder.set(sortOrder as 'asc' | 'desc');
+    this.applyFilters();
+  }
+  changePage(page: number): void {
+    this.page.set(Math.min(this.pageCount(), Math.max(1, page)));
+    const key = this.filterKey(this.searchQuery().trim(), this.selectedType(), this.selectedCategory(), this.selectedCountry().trim(), this.selectedCity().trim(), this.dateFrom(), this.dateTo(), this.sortBy(), this.sortOrder(), this.page());
+    this.appliedFilterKey = key;
+    this.loadReports();
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { page: this.page() }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

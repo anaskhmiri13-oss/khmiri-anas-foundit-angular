@@ -38,6 +38,10 @@ export interface ReportQuery {
   city?: string;
   page?: number;
   pageSize?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: 'createdAt' | 'itemDate';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface MyReportsQuery extends ReportQuery {

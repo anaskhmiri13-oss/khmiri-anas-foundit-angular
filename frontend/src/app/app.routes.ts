@@ -26,6 +26,16 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'profile',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/profile/profile').then(m => m.Profile),
+      },
+      {
+        path: 'admin',
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/admin/pages/dashboard/dashboard').then(m => m.AdminDashboard),
+      },
+      {
         path: 'admin/categories',
         canActivate: [adminGuard],
         loadComponent: () =>
@@ -40,6 +50,11 @@ export const routes: Routes = [
           import('./features/reports/pages/my-reports/my-reports').then(
             (m) => m.MyReports
           ),
+      },
+      {
+        path: 'claims',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/claims/claims').then(m => m.Claims),
       },
       {
         path: 'messages',

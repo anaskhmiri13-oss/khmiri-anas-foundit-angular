@@ -18,7 +18,11 @@
   } @else if (report(); as report) {
     <article class="detail-card">
       <div class="detail-card__visual">
-        <span class="detail-card__icon">{{ icon(report.type) }}</span>
+        @if (report.imageUrl) {
+          <img class="detail-card__image" [src]="report.imageUrl" [alt]="report.title" />
+        } @else {
+          <span class="detail-card__icon">{{ icon(report.type) }}</span>
+        }
         <span
           class="detail-card__badge"
           [class.detail-card__badge--lost]="report.type === 'LOST'"
@@ -111,6 +115,30 @@
             Explorer les annonces
           </a>
         </div>
+
+        @if (canClaim()) {
+          <section class="workflow-panel">
+            <h2>{{ report.type === 'FOUND' ? 'Réclamer cet objet' : 'Signaler un objet trouvé correspondant' }}</h2>
+            <p>Votre demande est privée. Le propriétaire pourra la consulter et répondre.</p>
+            <label>Message<textarea rows="3" maxlength="3000" [value]="claimMessage()" (input)="updateClaimMessage($event)"></textarea></label>
+            <label>Détail de preuve facultatif et privé<textarea rows="2" maxlength="3000" [value]="claimProof()" (input)="updateClaimProof($event)"></textarea></label>
+            <button type="button" [disabled]="claimLoading() || claimMessage().trim().length === 0" (click)="submitClaim()">{{ claimLoading() ? 'Envoi…' : 'Envoyer la demande' }}</button>
+            @if (claimNotice()) { <p role="status">{{ claimNotice() }}</p> }
+            @if (claimError()) { <p role="alert">{{ claimError() }}</p> }
+          </section>
+        } @else if (showClaimLogin()) {
+          <p><a routerLink="/login" [queryParams]="{ returnUrl: '/reports/' + report.id }">Connectez-vous pour envoyer une demande de restitution.</a></p>
+        }
+        @if (isLoggedIn() && !canManage() && report.moderationStatus === 'APPROVED') {
+          <section class="workflow-panel">
+            <h2>Signaler cette annonce</h2>
+            <label>Motif<select [value]="flagReason()" (change)="updateFlagReason($event)"><option value="FRAUD">Fraude</option><option value="INAPPROPRIATE">Contenu inapproprié</option><option value="SPAM">Spam</option><option value="DUPLICATE">Doublon</option><option value="OTHER">Autre</option></select></label>
+            <label>Précisions facultatives<textarea rows="2" maxlength="2000" [value]="flagDetails()" (input)="updateFlagDetails($event)"></textarea></label>
+            <button type="button" [disabled]="flagLoading()" (click)="submitFlag()">{{ flagLoading() ? 'Envoi…' : 'Transmettre le signalement' }}</button>
+            @if (flagNotice()) { <p role="status">{{ flagNotice() }}</p> }
+            @if (flagError()) { <p role="alert">{{ flagError() }}</p> }
+          </section>
+        }
       </div>
     </article>
   } @else {

@@ -44,6 +44,13 @@ export class AuthService {
     );
   }
 
+  updateProfile(payload: { fullName?: string; phone?: string | null }): Observable<PublicUser> {
+    return this.http.patch<{ user: PublicUser }>(`${this.baseUrl}/me`, payload).pipe(
+      tap(response => this.currentUser.set(response.user)),
+      map(response => response.user)
+    );
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/logout`, {}).pipe(
       tap(() => this.clear()),

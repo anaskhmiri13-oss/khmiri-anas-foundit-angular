@@ -21,7 +21,7 @@ Le schéma physique actuel (migrations cumulées) contient **7 tables** :
 - **Modèles actifs exposés par l'API** : `users`, `categories`, `item_reports`, `conversations`, `messages`.
 - **Modèles hérités persistés (aucune route active)** : `claims`, `content_flags`.
 
-L'API Express actuelle s'appuie sur les 5 tables actives. Les modèles `Claim` et `ContentFlag` restent présents dans Prisma et dans la migration initiale, mais leurs routes ne sont pas enregistrées dans `backend/src/app.ts`. Ils sont donc documentés comme modèles hérités, non comme fonctionnalités applicatives exposées.
+L API Express utilise les tables User, Category, ItemReport, Conversation, Message, Claim et ContentFlag. Les tables Claim / ContentFlag alimentent maintenant les workflows actifs.
 
 Le matching IA ne possède ni endpoint actif ni table dans ce schéma.
 

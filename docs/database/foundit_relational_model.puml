@@ -128,7 +128,7 @@ note right of item_reports
   Suppression logique via deleted_at.
   Visibilité publique backend :
   APPROVED, non RESOLVED, non supprimée.
-  Création backend actuelle : APPROVED / OPEN.
+  Création backend actuelle : PENDING / OPEN.
 end note
 
 note right of conversations
