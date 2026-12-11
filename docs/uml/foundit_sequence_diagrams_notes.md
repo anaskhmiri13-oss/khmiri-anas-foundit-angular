@@ -31,11 +31,11 @@ Fonctionnalités implémentées (routes actives) :
 - Diagramme de séquence messagerie : la messagerie est implémentée dans le backend, mais son diagramme de séquence reste à créer dans un prochain lot.
 
 Fonctionnalités absentes / non exposées (pas de routes enregistrées) :
-- Claim (demandes de mise en relation) : aucun routeur `/api/claims` enregistré.
-- ContentFlag (signalement de contenu) : aucun routeur de signalement enregistré.
+- Claim : routes actives sous `/api/claims` et `/api/reports/:id/claims`.
+- ContentFlag : routes actives sous `/api/flags` et `/api/reports/:id/flags`.
 - Matching IA (Python/FastAPI/PyTorch) : aucun endpoint actif.
 
-Le schéma Prisma et les migrations SQL contiennent toujours les tables/modèles `claims` et `content_flags` (hérités), ainsi que les tables/modèles actifs `conversations` et `messages`. La présence de modèles hérités en base ne signifie pas qu'un workflow applicatif correspondant est exposé par l'API.
+Les tables Claim et ContentFlag sont utilisees par les workflows actifs; le matching IA reste absent.
 
 ## 3. Autorisations et règles effectivement appliquées
 
@@ -80,7 +80,7 @@ Le schéma Prisma et les migrations SQL contiennent toujours les tables/modèles
 
 ## 4. Diagramme admin : interfaces disponibles et limites
 
-L'interface Angular `/admin/categories` (protégée par `adminGuard`) existe et consomme `GET /api/categories/admin`, `POST /api/categories`, `PATCH /api/categories/:id` et `DELETE /api/categories/:id`. En revanche, la modération (`PATCH /api/reports/:id/moderation`) reste disponible uniquement par API, sans écran Angular dédié ni route de file d'attente `PENDING` : l'identifiant du rapport doit être connu par l'appelant. Aucune interface Angular d'administration globale (utilisateurs, statistiques) n'est livrée dans cette version.
+L interface `/admin` gere maintenant la moderation, les utilisateurs, Claim et ContentFlag.
 
 ## 5. Fichiers historiques conservés
 
@@ -90,7 +90,7 @@ Les fichiers suivants sont conservés sans suppression comme marqueurs d'archive
 - `foundit_sequence_claim_resolution.puml`
 - `foundit_sequence_ai_matching.puml`
 
-Ils rappellent que les anciennes propositions Claim et matching IA ne correspondent pas à l'API actuellement enregistrée.
+Le diagramme de matching IA reste historique; Claim et ContentFlag disposent maintenant de routes actives.
 
 ## 6. Validation
 

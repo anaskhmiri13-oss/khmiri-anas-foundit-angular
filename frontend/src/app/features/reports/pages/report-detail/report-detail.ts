@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../../../core/api-error';
 import { AuthService } from '../../../../core/auth.service';
 import { CategoriesService } from '../../../../core/categories.service';
 import { ConversationsService } from '../../../../core/conversations.service';
+import { ClaimsService } from '../../../../core/claims.service';
 import { ReportsService } from '../../../../core/reports.service';
 import { Report } from '../../../../shared/models/report.model';
 import {
@@ -27,6 +28,7 @@ export class ReportDetail {
   private readonly reportsApi = inject(ReportsService);
   private readonly categoriesApi = inject(CategoriesService);
   private readonly conversationsApi = inject(ConversationsService);
+  private readonly claimsApi = inject(ClaimsService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -38,6 +40,16 @@ export class ReportDetail {
   readonly deleteError = signal<string | null>(null);
   readonly contactLoading = signal(false);
   readonly contactError = signal<string | null>(null);
+  readonly claimMessage = signal('');
+  readonly claimProof = signal('');
+  readonly claimNotice = signal('');
+  readonly claimError = signal('');
+  readonly claimLoading = signal(false);
+  readonly flagDetails = signal('');
+  readonly flagReason = signal<'SPAM'|'INAPPROPRIATE'|'FRAUD'|'DUPLICATE'|'OTHER'>('OTHER');
+  readonly flagNotice = signal('');
+  readonly flagError = signal('');
+  readonly flagLoading = signal(false);
   readonly isLoggedIn = this.auth.isLoggedIn;
   readonly canManage = computed(() => {
     const report = this.report();
@@ -77,6 +89,8 @@ export class ReportDetail {
         !report.deletedAt
     );
   });
+  readonly canClaim = this.canContact;
+  readonly showClaimLogin = this.showContactLogin;
 
   protected readonly icon = reportIcon;
   protected readonly location = reportLocation;
@@ -125,6 +139,34 @@ export class ReportDetail {
           this.contactLoading.set(false);
         },
       });
+  }
+
+  updateClaimMessage(event: Event): void { this.claimMessage.set((event.target as HTMLTextAreaElement).value); }
+  updateClaimProof(event: Event): void { this.claimProof.set((event.target as HTMLTextAreaElement).value); }
+  updateFlagDetails(event: Event): void { this.flagDetails.set((event.target as HTMLTextAreaElement).value); }
+  updateFlagReason(event: Event): void { this.flagReason.set((event.target as HTMLSelectElement).value as 'SPAM'|'INAPPROPRIATE'|'FRAUD'|'DUPLICATE'|'OTHER'); }
+  submitClaim(): void {
+    const report = this.report();
+    if (!report || !this.canClaim() || this.claimMessage().trim().length < 1 || this.claimLoading()) return;
+    this.claimLoading.set(true); this.claimError.set(''); this.claimNotice.set('');
+    this.claimsApi.create(report.id, {
+      type: report.type === 'FOUND' ? 'OWNER_CLAIM' : 'FINDER_SIGNAL',
+      message: this.claimMessage().trim(),
+      ...(this.claimProof().trim() ? { proofDetails: this.claimProof().trim() } : {}),
+    }).subscribe({
+      next: () => { this.claimNotice.set('Demande envoyée. Elle est visible par le propriétaire et vous dans « Mes demandes ».'); this.claimMessage.set(''); this.claimProof.set(''); this.claimLoading.set(false); },
+      error: error => { this.claimError.set(apiErrorMessage(error)); this.claimLoading.set(false); },
+    });
+  }
+
+  submitFlag(): void {
+    const report = this.report();
+    if (!report || !this.auth.currentUser() || this.flagLoading()) return;
+    this.flagLoading.set(true); this.flagError.set(''); this.flagNotice.set('');
+    this.claimsApi.flag(report.id, { reason: this.flagReason(), ...(this.flagDetails().trim() ? { details: this.flagDetails().trim() } : {}) }).subscribe({
+      next: () => { this.flagNotice.set('Signalement transmis à l’équipe de modération.'); this.flagDetails.set(''); this.flagLoading.set(false); },
+      error: error => { this.flagError.set(apiErrorMessage(error)); this.flagLoading.set(false); },
+    });
   }
 
   private openExistingConversation(itemReportId: string): void {

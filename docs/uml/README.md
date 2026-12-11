@@ -10,10 +10,10 @@ Les diagrammes sont maintenus en fichiers PlantUML (`.puml`) éditables et versi
 - Modification et suppression logique (`deletedAt`) d'un signalement par son propriétaire ou un `ADMIN`.
 - Résolution d'un signalement par son propriétaire ou un `ADMIN` (`PATCH /api/reports/:id/resolve` + actions Angular) : annonce obligatoirement `APPROVED`, action idempotente.
 - Gestion des catégories : consultation publique des catégories actives (`GET /api/categories`) ; gestion admin complète (`GET /api/categories/admin`, `POST`/`PATCH`/`DELETE /api/categories`) via l'écran Angular `/admin/categories` (`adminGuard`).
-- Modération d'un signalement par `ADMIN` via l'API (`PATCH /api/reports/:id/moderation`), sans écran Angular dédié ni file d'attente `PENDING`.
+- Moderation ADMIN via API et tableau de bord Angular `/admin`, avec file PENDING.
 - Messagerie privée liée à une annonce : création réservée à un utilisateur connecté non propriétaire pour une annonce `APPROVED`, `OPEN` et non supprimée (`POST /api/conversations` renvoie `409 CONVERSATION_EXISTS` si la conversation existe déjà ; Angular récupère alors la conversation existante), et échange/marquage lu (`/messages`, `/messages/:id`).
 
-Les demandes Claim, les signalements ContentFlag et le matching IA ne sont pas des parcours actifs implémentés dans cette version.
+Les demandes Claim et les signalements ContentFlag sont des parcours actifs de l application. Les diagrammes historiques et leurs descriptions precedentes sont en cours de mise a jour. Le matching IA reste hors perimetre.
 
 ## Diagrammes de cas d'utilisation
 
@@ -23,7 +23,7 @@ Les demandes Claim, les signalements ContentFlag et le matching IA ne sont pas d
 | [foundit_use_case_member.puml](foundit_use_case_member.puml) | Distinction Visiteur (inscription/connexion publiques) vs Membre authentifié (session, signalements dont résolution, messagerie privée). |
 | [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Cas administrateur : gestion catégories (`/admin/categories` + API) et modération/résolution (`APPROVED` requise). |
 
-**Limites UI / exposition :** l'écran Angular d'administration des catégories (`/admin/categories`, `adminGuard`) existe et utilise `GET /api/categories/admin`. En revanche, la modération reste disponible uniquement par API (`PATCH /api/reports/:id/moderation`), sans écran Angular dédié ni file d'attente `PENDING`. La résolution (`PATCH /api/reports/:id/resolve`, propriétaire ou `ADMIN`, annonce `APPROVED` requise) est disponible côté API et déclenchable dans Angular (détail / « Mes signalements »). La messagerie privée est disponible en Angular (`/messages`, `/messages/:id`) pour les membres authentifiés.
+**Etat actuel :** `/admin` fournit le tableau de bord, la moderation, la gestion des utilisateurs et les vues Claim / ContentFlag.
 
 ## Diagramme de classes
 
@@ -57,7 +57,7 @@ Ils ne doivent pas être interprétés comme des parcours actifs.
 
 ## Modèle relationnel
 
-Le modèle relationnel et les snapshots Prisma/SQL sont documentés dans [`../database/README.md`](../database/README.md). Le schéma physique conserve aussi les modèles hérités (`claims`, `content_flags`) sans routes actives.
+Le schema relationnel conserve les tables `claims` et `content_flags`, utilisees par les workflows actifs.
 
 ## Prévisualisation
 

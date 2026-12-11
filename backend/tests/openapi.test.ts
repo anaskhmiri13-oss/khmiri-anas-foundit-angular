@@ -14,9 +14,19 @@ type Operation = {
 type ApiDocument = {
   openapi: string;
   info: unknown;
+  servers?: Array<{ url: string }>;
   paths: Record<string, Record<string, Operation | unknown>>;
   components: {
     securitySchemes: Record<string, { type: string; scheme: string; bearerFormat: string }>;
+    responses: Record<
+      string,
+      {
+        content?: Record<
+          string,
+          { examples?: Record<string, { value: { error?: { code?: string } } }> }
+        >;
+      }
+    >;
     schemas: Record<
       string,
       { required?: string[]; properties?: Record<string, unknown> }
@@ -32,6 +42,10 @@ const EXPECTED_OPERATIONS = [
   'POST /api/auth/login',
   'POST /api/auth/logout',
   'GET /api/auth/me',
+  'PATCH /api/auth/me',
+  'GET /api/auth/users',
+  'PATCH /api/auth/users/{id}/status',
+  'GET /api/auth/admin/summary',
   'GET /api/categories',
   'GET /api/categories/admin',
   'POST /api/categories',
@@ -40,12 +54,22 @@ const EXPECTED_OPERATIONS = [
   'GET /api/reports',
   'POST /api/reports',
   'GET /api/reports/mine',
+  'GET /api/reports/admin/queue',
   'GET /api/reports/mine/{id}',
   'GET /api/reports/{id}',
   'PATCH /api/reports/{id}',
   'DELETE /api/reports/{id}',
   'PATCH /api/reports/{id}/moderation',
   'PATCH /api/reports/{id}/resolve',
+  'POST /api/reports/{reportId}/claims',
+  'POST /api/reports/{reportId}/flags',
+  'GET /api/claims/sent',
+  'GET /api/claims/received',
+  'GET /api/claims/admin',
+  'PATCH /api/claims/{id}/status',
+  'POST /api/claims/{id}/confirm',
+  'GET /api/flags/admin',
+  'PATCH /api/flags/{id}/status',
   'GET /api/conversations',
   'POST /api/conversations',
   'GET /api/conversations/{id}',
@@ -102,6 +126,25 @@ describe('OpenAPI document', () => {
       scheme: 'bearer',
       bearerFormat: 'JWT',
     });
+  });
+
+  it('uses the current origin for Try it out through a reverse proxy', async () => {
+    const { app } = newApp();
+    const document = await fetchDocument(app);
+
+    expect(document.servers?.map(({ url }) => url)).toEqual(['/']);
+  });
+
+  it('shows response examples that match their HTTP error status', async () => {
+    const { app } = newApp();
+    const document = await fetchDocument(app);
+    const examples = (name: string) =>
+      document.components.responses[name].content?.['application/json'].examples;
+
+    expect(examples('BadRequest')?.validation.value.error?.code).toBe('VALIDATION_ERROR');
+    expect(examples('Conflict')?.emailTaken.value.error?.code).toBe('EMAIL_TAKEN');
+    expect(examples('Conflict')?.categoryTaken.value.error?.code).toBe('CATEGORY_TAKEN');
+    expect(examples('InternalServerError')?.internalError.value.error?.code).toBe('INTERNAL_ERROR');
   });
 
   it('exposes deletedAt as a required nullable date on ConversationReportSummary', async () => {
@@ -165,6 +208,10 @@ describe('OpenAPI document', () => {
       { method: 'POST', path: '/api/auth/login', requestPath: '/api/auth/login', status: 400, payload: {} },
       { method: 'POST', path: '/api/auth/logout', requestPath: '/api/auth/logout', status: 401 },
       { method: 'GET', path: '/api/auth/me', requestPath: '/api/auth/me', status: 401 },
+      { method: 'PATCH', path: '/api/auth/me', requestPath: '/api/auth/me', status: 401, payload: {} },
+      { method: 'GET', path: '/api/auth/users', requestPath: '/api/auth/users', status: 401 },
+      { method: 'PATCH', path: '/api/auth/users/{id}/status', requestPath: '/api/auth/users/u1/status', status: 401, payload: { accountStatus: 'SUSPENDED' } },
+      { method: 'GET', path: '/api/auth/admin/summary', requestPath: '/api/auth/admin/summary', status: 401 },
       { method: 'GET', path: '/api/categories', requestPath: '/api/categories', status: 200 },
       { method: 'GET', path: '/api/categories/admin', requestPath: '/api/categories/admin', status: 401 },
       { method: 'POST', path: '/api/categories', requestPath: '/api/categories', status: 401, payload: { name: 'Livres' } },
@@ -173,12 +220,22 @@ describe('OpenAPI document', () => {
       { method: 'GET', path: '/api/reports', requestPath: '/api/reports', status: 200 },
       { method: 'POST', path: '/api/reports', requestPath: '/api/reports', status: 401, payload: {} },
       { method: 'GET', path: '/api/reports/mine', requestPath: '/api/reports/mine', status: 401 },
+      { method: 'GET', path: '/api/reports/admin/queue', requestPath: '/api/reports/admin/queue', status: 401 },
       { method: 'GET', path: '/api/reports/mine/{id}', requestPath: '/api/reports/mine/unknown', status: 401 },
       { method: 'GET', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 404 },
       { method: 'PATCH', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 401, payload: {} },
       { method: 'DELETE', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 401 },
       { method: 'PATCH', path: '/api/reports/{id}/moderation', requestPath: '/api/reports/unknown/moderation', status: 401, payload: { moderationStatus: 'APPROVED' } },
       { method: 'PATCH', path: '/api/reports/{id}/resolve', requestPath: '/api/reports/unknown/resolve', status: 401 },
+      { method: 'POST', path: '/api/reports/{reportId}/claims', requestPath: '/api/reports/unknown/claims', status: 401, payload: {} },
+      { method: 'POST', path: '/api/reports/{reportId}/flags', requestPath: '/api/reports/unknown/flags', status: 401, payload: {} },
+      { method: 'GET', path: '/api/claims/sent', requestPath: '/api/claims/sent', status: 401 },
+      { method: 'GET', path: '/api/claims/received', requestPath: '/api/claims/received', status: 401 },
+      { method: 'GET', path: '/api/claims/admin', requestPath: '/api/claims/admin', status: 401 },
+      { method: 'PATCH', path: '/api/claims/{id}/status', requestPath: '/api/claims/unknown/status', status: 401, payload: { status: 'ACCEPTED' } },
+      { method: 'POST', path: '/api/claims/{id}/confirm', requestPath: '/api/claims/unknown/confirm', status: 401 },
+      { method: 'GET', path: '/api/flags/admin', requestPath: '/api/flags/admin', status: 401 },
+      { method: 'PATCH', path: '/api/flags/{id}/status', requestPath: '/api/flags/unknown/status', status: 401, payload: { status: 'DISMISSED' } },
       { method: 'GET', path: '/api/conversations', requestPath: '/api/conversations', status: 401 },
       { method: 'POST', path: '/api/conversations', requestPath: '/api/conversations', status: 401, payload: {} },
       { method: 'GET', path: '/api/conversations/{id}', requestPath: '/api/conversations/unknown', status: 401 },
@@ -187,7 +244,7 @@ describe('OpenAPI document', () => {
       { method: 'PATCH', path: '/api/conversations/{id}/messages/{messageId}/read', requestPath: '/api/conversations/unknown/messages/unknown/read', status: 401 },
     ];
 
-    expect(probes.map((probe) => `${probe.method} ${probe.path}`)).toEqual(EXPECTED_OPERATIONS);
+    expect(new Set(probes.map((probe) => `${probe.method} ${probe.path}`))).toEqual(new Set(EXPECTED_OPERATIONS));
 
     for (const probe of probes) {
       const response = await call(app, probe.method, probe.requestPath, probe.payload);
@@ -209,6 +266,13 @@ describe('OpenAPI document', () => {
       ['/api/categories/{id}', 'patch'],
       ['/api/categories/{id}', 'delete'],
       ['/api/reports/{id}/moderation', 'patch'],
+      ['/api/auth/users', 'get'],
+      ['/api/auth/users/{id}/status', 'patch'],
+      ['/api/auth/admin/summary', 'get'],
+      ['/api/reports/admin/queue', 'get'],
+      ['/api/claims/admin', 'get'],
+      ['/api/flags/admin', 'get'],
+      ['/api/flags/{id}/status', 'patch'],
     ] as const;
 
     for (const [path, method] of adminOperations) {
@@ -292,6 +356,8 @@ describe('Swagger UI', () => {
     const { app } = newApp();
     const ui = await request(app).get('/api-docs').redirects(1).expect(200);
     expect(ui.text).toContain('Swagger UI');
+    await request(app).get('/api-docs/swagger-ui.css').expect(200);
+    await request(app).get('/api-docs/swagger-ui-bundle.js').expect(200);
     await request(app).get('/api/health').expect(200, { status: 'ok', service: 'foundit-api' });
     await request(app).get('/api/categories').expect(200, { items: [] });
   });

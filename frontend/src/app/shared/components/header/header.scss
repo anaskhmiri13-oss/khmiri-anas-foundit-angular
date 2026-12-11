@@ -12,13 +12,13 @@
   box-shadow: var(--shadow-sm);
 
   &__container {
-    width: min(100% - 48px, var(--container-width));
+    width: min(100% - 64px, 1640px);
     min-height: 76px;
     margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 32px;
+    gap: 28px;
   }
 
   &__brand {
@@ -54,7 +54,8 @@
   &__nav {
     display: flex;
     align-items: center;
-    gap: 32px;
+    gap: clamp(24px, 1.8vw, 34px);
+    white-space: nowrap;
 
     a {
       color: var(--color-text-secondary);
@@ -124,15 +125,27 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1250px) {
   .header {
     &__container {
-      gap: 18px;
+      width: calc(100% - 40px);
+      flex-wrap: wrap;
+      padding: 12px 0;
+      gap: 14px 24px;
     }
 
     &__nav {
-      gap: 16px;
+      order: 3;
+      width: 100%;
+      justify-content: center;
+      gap: clamp(20px, 2.5vw, 34px);
       flex-wrap: wrap;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-border);
+    }
+
+    &__actions {
+      margin-left: auto;
     }
   }
 }

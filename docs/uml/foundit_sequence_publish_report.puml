@@ -68,7 +68,7 @@ deactivate API
 note over Member,DB
   Les types autorisés sont LOST et FOUND.
   L'image est une URL facultative.
-  L'annonce est créée APPROVED / OPEN :
+  L'annonce est créée PENDING / OPEN :
   elle est immédiatement visible dans la
   recherche et le détail publics (si non
   supprimée et non résolue).

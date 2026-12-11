@@ -31,6 +31,11 @@ export const registerSchema = z.object({
   phone: z.string().trim().max(30).optional(),
 });
 
+const updateProfileSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(30).nullable().optional(),
+}).refine(value => Object.keys(value).length > 0, 'Provide at least one profile field');
+
 const loginSchema = z.object({
   email: emailField,
   password: z.string().min(1),
@@ -147,6 +152,32 @@ export function authRouter(store: Store): Router {
       res.json({ user: publicUser(user) });
     })
   );
+
+  router.patch('/me', requireAuth(store), asyncHandler(async (req, res) => {
+    const data = updateProfileSchema.parse(req.body);
+    const auth = (req as AuthedRequest).auth;
+    const user = await store.updateUser(auth.userId, data);
+    res.json({ user: publicUser(user) });
+  }));
+
+  router.get('/users', requireAuth(store), requireAdmin, asyncHandler(async (_req, res) => {
+    res.json({ items: (await store.listUsers()).map(publicUser) });
+  }));
+
+  router.patch('/users/:id/status', requireAuth(store), requireAdmin, asyncHandler(async (req, res) => {
+    const { accountStatus } = z.object({ accountStatus: z.enum(['ACTIVE', 'SUSPENDED']) }).parse(req.body);
+    const id = req.params.id as string;
+    const user = await store.findUserById(id);
+    if (!user) throw notFound('User not found');
+    if (user.id === (req as AuthedRequest).auth.userId && accountStatus === 'SUSPENDED') {
+      throw badRequest('Administrators cannot suspend their own account', 'CANNOT_SUSPEND_SELF');
+    }
+    res.json({ user: publicUser(await store.updateUser(id, { accountStatus })) });
+  }));
+
+  router.get('/admin/summary', requireAuth(store), requireAdmin, asyncHandler(async (_req, res) => {
+    res.json({ summary: await store.getAdminSummary() });
+  }));
 
   return router;
 }

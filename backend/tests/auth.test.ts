@@ -65,6 +65,33 @@ describe('auth routes', () => {
     expect(response.body.user.email).toBe('member@example.com');
   });
 
+  it('lets a member update only their public profile fields', async () => {
+    const { app, store } = newApp();
+    const member = await makeUser(store);
+    const token = await login(app);
+    const response = await request(app).patch('/api/auth/me').set('Authorization', `Bearer ${token}`).send({ fullName: 'Nouveau Nom', phone: '12345678' });
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({ id: member.id, fullName: 'Nouveau Nom', phone: '12345678', role: 'MEMBER' });
+    expect(response.body.user).not.toHaveProperty('passwordHash');
+    const forbiddenFields = await request(app).patch('/api/auth/me').set('Authorization', `Bearer ${token}`).send({ role: 'ADMIN' });
+    expect(forbiddenFields.status).toBe(400);
+  });
+
+  it('restricts account administration and summary to admins', async () => {
+    const { app, store } = newApp();
+    const member = await makeUser(store);
+    await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
+    const memberToken = await login(app);
+    const adminToken = await login(app, 'admin@example.com');
+    expect((await request(app).get('/api/auth/users').set('Authorization', `Bearer ${memberToken}`)).status).toBe(403);
+    const users = await request(app).get('/api/auth/users').set('Authorization', `Bearer ${adminToken}`);
+    expect(users.status).toBe(200);
+    expect(users.body.items).toHaveLength(2);
+    const suspended = await request(app).patch(`/api/auth/users/${member.id}/status`).set('Authorization', `Bearer ${adminToken}`).send({ accountStatus: 'SUSPENDED' });
+    expect(suspended.body.user.accountStatus).toBe('SUSPENDED');
+    expect((await request(app).get('/api/auth/admin/summary').set('Authorization', `Bearer ${adminToken}`)).body.summary.suspendedUsers).toBe(1);
+  });
+
   it('blocks a suspended account', async () => {
     const { app, store } = newApp();
     await makeUser(store, { accountStatus: 'SUSPENDED' });

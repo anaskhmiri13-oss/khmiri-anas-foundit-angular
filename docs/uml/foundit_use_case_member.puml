@@ -73,7 +73,7 @@ end note
 note right of Create
   POST /api/reports (JWT requis).
   Catégorie active, date non future.
-  Backend actuel : APPROVED / OPEN.
+  Backend actuel : PENDING / OPEN.
 end note
 
 note right of Edit

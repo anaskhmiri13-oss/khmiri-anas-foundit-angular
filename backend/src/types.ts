@@ -3,6 +3,10 @@ export type AccountStatus = 'ACTIVE' | 'SUSPENDED';
 export type ItemType = 'LOST' | 'FOUND';
 export type ModerationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 export type ResolutionStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
+export type ClaimType = 'OWNER_CLAIM' | 'FINDER_SIGNAL';
+export type ClaimStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED';
+export type FlagReason = 'SPAM' | 'INAPPROPRIATE' | 'FRAUD' | 'DUPLICATE' | 'OTHER';
+export type FlagStatus = 'PENDING' | 'UNDER_REVIEW' | 'ACTION_TAKEN' | 'DISMISSED';
 
 export interface UserRecord {
   id: string;
@@ -61,6 +65,10 @@ export interface ReportFilters {
   categoryId?: string;
   country?: string;
   city?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+  sortBy?: 'createdAt' | 'itemDate';
+  sortOrder?: 'asc' | 'desc';
 }
 
 export interface UserReportFilters extends ReportFilters {
@@ -130,4 +138,32 @@ export interface ConversationView {
 
 export interface ConversationFilters {
   itemReportId?: string;
+}
+
+export interface ClaimRecord {
+  id: string;
+  type: ClaimType;
+  message: string;
+  proofDetails: string | null;
+  status: ClaimStatus;
+  itemReportId: string;
+  claimantId: string;
+  ownerConfirmedAt: Date | null;
+  claimantConfirmedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  report?: Pick<ReportRecord, 'id' | 'title' | 'type' | 'city' | 'country' | 'userId'>;
+  claimant?: Pick<UserRecord, 'id' | 'fullName'>;
+}
+
+export interface ContentFlagRecord {
+  id: string;
+  reporterId: string;
+  itemReportId: string;
+  reason: FlagReason;
+  details: string | null;
+  status: FlagStatus;
+  createdAt: Date;
+  updatedAt: Date;
+  report?: Pick<ReportRecord, 'id' | 'title'>;
 }

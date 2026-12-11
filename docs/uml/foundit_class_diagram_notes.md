@@ -7,7 +7,7 @@
 
 Le diagramme distingue deux choses qui ne doivent pas être confondues :
 
-- **Modèle actif exposé par l'API** : `User`, `Category`, `ItemReport`, `Conversation`, `Message` — utilisés par les routeurs Express enregistrés.
+- **Modeles actifs exposes par l API** : User, Category, ItemReport, Conversation, Message, Claim et ContentFlag.
 - **Modèles hérités persistés** : `Claim` et `ContentFlag` — encore présents dans le schéma Prisma et les migrations SQL, mais **sans route API active** dans cette version.
 
 Les classes représentent le modèle de données (Prisma / types). Les règles d'autorisation et les workflows sont portés par les handlers Express et le store, non par des classes de service fictives.
@@ -23,7 +23,7 @@ Les classes représentent le modèle de données (Prisma / types). Les règles d
 | `email` | VARCHAR(255) | Unique, normalisé à l'inscription |
 | `passwordHash` | VARCHAR(255) | Hash bcrypt, jamais retourné |
 | `phone` | VARCHAR(30) | Optionnel |
-| `sharePhoneAfterAcceptance` | BOOLEAN | Préférence persistée (pas de workflow Claim actif exposé) |
+| `sharePhoneAfterAcceptance` | BOOLEAN | Preference persistee; les coordonnees restent controlees par le backend. |
 | `role` | `UserRole` | `MEMBER` par défaut |
 | `accountStatus` | `AccountStatus` | `ACTIVE` ou `SUSPENDED` |
 | `createdAt` / `updatedAt` | TIMESTAMPTZ | Audit |
@@ -133,7 +133,7 @@ Le tableau ci-dessous répertorie les **routes métier** exposées par les route
 | Signalements | `GET /api/reports`, `POST /api/reports`, `GET /api/reports/mine`, `GET /api/reports/mine/:id`, `GET /api/reports/:id`, `PATCH /api/reports/:id`, `PATCH /api/reports/:id/moderation`, `PATCH /api/reports/:id/resolve`, `DELETE /api/reports/:id` | Public / Auth / Owner ou ADMIN / ADMIN |
 | Conversations | `GET /api/conversations`, `POST /api/conversations`, `GET /api/conversations/:id`, `GET /api/conversations/:id/messages`, `POST /api/conversations/:id/messages`, `PATCH /api/conversations/:id/messages/:messageId/read` | Auth + participant |
 
-Aucun routeur n'est enregistré pour Claim, ContentFlag, matching IA, ou administration utilisateurs/stats.
+Les routeurs Claim, ContentFlag et administration sont enregistres; seul le matching IA est hors perimetre.
 
 ### Routes techniques également présentes (`backend/src/app.ts`)
 
@@ -150,11 +150,11 @@ Aucun routeur n'est enregistré pour Claim, ContentFlag, matching IA, ou adminis
 - Conversation a une contrainte d'unicité (`itemReportId`, `interestedUserId`).
 - Les relations Prisma critiques utilisent `onDelete: Restrict`.
 - La contrainte "un seul claim ACCEPTED par report" est une règle SQL/migration (partielle) héritée ; elle n'est pas gérée par Prisma Client et aucun workflow claim n'est exposé.
-- La présence de `Claim`/`ContentFlag` en base ne signifie pas exposition fonctionnelle.
+- Claim et ContentFlag sont exposes par les routeurs actifs.
 
 ## 8. Limites de cette version
 
-- Pas de workflow Claim/ContentFlag exposé.
+- Workflows Claim / ContentFlag actifs.
 - Pas de matching IA.
-- Pas d'interface d'administration Angular complète (seule une gestion de catégories existe côté frontend, hors périmètre de ce diagramme de classes backend).
+- Interface Angular /admin disponible pour moderation, utilisateurs, Claim et ContentFlag.
 - La messagerie est implémentée côté backend/API ; tout diagramme de séquence messagerie dédié reste à produire/valider séparément.

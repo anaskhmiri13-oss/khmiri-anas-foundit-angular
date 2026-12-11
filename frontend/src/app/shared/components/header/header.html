@@ -22,14 +22,17 @@
         Publier une annonce
       </a>
       @if (isLoggedIn()) {
+        <a routerLink="/profile" routerLinkActive="active">Mon profil</a>
         <a routerLink="/my-reports" routerLinkActive="active">
           Mes annonces
         </a>
         <a routerLink="/messages" routerLinkActive="active">
           Mes messages
         </a>
+        <a routerLink="/claims" routerLinkActive="active">Mes demandes</a>
       }
       @if (isAdmin()) {
+        <a routerLink="/admin" routerLinkActive="active">Tableau de bord</a>
         <a routerLink="/admin/categories" routerLinkActive="active">
           Administration
         </a>

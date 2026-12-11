@@ -354,13 +354,10 @@ Body : `{ "content": "..." }` (trimé, 1..2000).
 - **Format date** : `itemDate` en entrée `YYYY-MM-DD` ; les dates renvoyées sont des timestamps ISO (date-time) sauf sémantique de champ.
 - **Enveloppes de réponse** : `{ user }`, `{ token, user }`, `{ category }`/`{ items }`, `{ report }`, `{ conversation }`, `{ message }`, listes paginées `{ items, total, page, pageSize }`.
 
-## Fonctionnalités absentes / hors périmètre exposé
+## Fonctionnalites actives et hors perimetre
 
-Les éléments suivants ne sont **pas** des fonctionnalités actives de l'API actuelle (aucune route enregistrée dans `backend/src/app.ts`) :
-- **Demandes de mise en relation / Claim** (`/reports/:id/claims`, `/claims/*`) : non implémenté comme route active (modèle éventuellement hérité en base/schéma, mais pas exposé).
-- **Signalements de contenu / ContentFlag** (`/reports/:id/flags`, etc.) : non implémenté comme route active (modèle éventuellement hérité, pas exposé).
-- **Interface d'administration Angular** : partiellement disponible. La gestion des catégories est accessible via `/admin/categories` (route protégée par `adminGuard`). En revanche, aucune interface Angular dédiée à la modération des signalements n'est disponible ; celle-ci reste accessible uniquement par API.
-- **Gestion admin des utilisateurs / statistiques / file d'attente dédiée** : non exposée.
-- **Matching IA / suggestions** (service Python/FastAPI, `/reports/:id/matches`) : non implémenté.
-
-Ne pas confondre les modèles de données hérités (Claim/ContentFlag) avec des endpoints disponibles.
+Les routes actives sont maintenues dans `backend/src/openapi.ts` et testees contre les handlers dans `backend/tests/openapi.test.ts`.
+- Actifs : profil, administration des utilisateurs, tableau de bord, file de moderation, demandes Claim et ContentFlag.
+- Les annonces sont creees `PENDING / OPEN`; elles ne deviennent publiques qu apres approbation. Modifier une annonce approuvee la remet en `PENDING`.
+- Recherche publique et personnelle : filtres de date `dateFrom` / `dateTo`, tri `sortBy` / `sortOrder` et pagination.
+- Matching IA explicitement hors perimetre : aucun service, calcul de similarite ou endpoint de matching.

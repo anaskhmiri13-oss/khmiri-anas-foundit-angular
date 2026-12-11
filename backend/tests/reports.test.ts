@@ -29,6 +29,10 @@ describe('report routes', () => {
       categoryId: undefined,
       country: undefined,
       city: undefined,
+      dateFrom: undefined,
+      dateTo: undefined,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
       moderationStatus: undefined,
       resolutionStatus: undefined,
     });
@@ -57,7 +61,7 @@ describe('report routes', () => {
     expect(response.body.items[0]).not.toHaveProperty('userId');
   });
 
-  it('creates an immediately public report for an authenticated member', async () => {
+  it('creates a pending report for administrator moderation', async () => {
     const { app, store } = newApp();
     const category = await makeCategory(store);
     const author = await makeUser(store);
@@ -74,7 +78,7 @@ describe('report routes', () => {
       .send(reportPayload(category.id));
 
     expect(response.status).toBe(201);
-    expect(response.body.report.moderationStatus).toBe('APPROVED');
+    expect(response.body.report.moderationStatus).toBe('PENDING');
     expect(response.body.report.resolutionStatus).toBe('OPEN');
     expect((await store.findReportById(response.body.report.id))?.userId).toBe(
       author.id
@@ -82,17 +86,16 @@ describe('report routes', () => {
 
     const publicList = await request(app).get('/api/reports');
     expect(publicList.status).toBe(200);
-    expect(publicList.body.items).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: response.body.report.id }),
-      ])
-    );
+    expect(publicList.body.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: response.body.report.id })]));
 
-    const detail = await request(app).get(
-      `/api/reports/${response.body.report.id}`
-    );
-    expect(detail.status).toBe(200);
-    expect(detail.body.report.ownerId).toBe(author.id);
+    const detail = await request(app).get(`/api/reports/${response.body.report.id}`);
+    expect(detail.status).toBe(404);
+    const admin = await makeUser(store, { email: 'admin@example.com', role: 'ADMIN' });
+    const adminToken = await login(app, admin.email);
+    await request(app).patch(`/api/reports/${response.body.report.id}/moderation`).set('Authorization', `Bearer ${adminToken}`).send({moderationStatus:'APPROVED'}).expect(200);
+    const publicDetail = await request(app).get(`/api/reports/${response.body.report.id}`);
+    expect(publicDetail.status).toBe(200);
+    expect(publicDetail.body.report.ownerId).toBe(author.id);
   });
 
   it('rejects an unknown category and a future date', async () => {
@@ -113,6 +116,33 @@ describe('report routes', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ ...reportPayload((await store.listCategories(false))[0].id), itemDate: '2099-01-01' });
     expect(future.status).toBe(400);
+
+    const invalidCalendarDate = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...reportPayload((await store.listCategories(false))[0].id), itemDate: '2026-02-30' });
+    expect(invalidCalendarDate.status).toBe(400);
+  });
+
+  it('accepts a supported image data URI and rejects mismatched image bytes', async () => {
+    const { app, store } = newApp();
+    const category = await makeCategory(store);
+    await makeUser(store);
+    const token = await login(app);
+    const validJpeg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64')}`;
+
+    const accepted = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...reportPayload(category.id), imageUrl: validJpeg });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.report.imageUrl).toBe(validJpeg);
+
+    const rejected = await request(app)
+      .post('/api/reports')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...reportPayload(category.id), imageUrl: 'data:image/png;base64,not-a-png' });
+    expect(rejected.status).toBe(400);
   });
 
   it('enforces ownership on update and delete', async () => {
@@ -135,13 +165,11 @@ describe('report routes', () => {
       .set('Authorization', `Bearer ${ownerToken}`)
       .send({ title: 'Titre modifié par le propriétaire' });
     expect(updated.status).toBe(200);
-    expect(updated.body.report.moderationStatus).toBe('APPROVED');
+    expect(updated.body.report.moderationStatus).toBe('PENDING');
 
     const stillPublic = await request(app).get('/api/reports');
-    expect(stillPublic.body.items).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: report.id })])
-    );
-    expect((await request(app).get(`/api/reports/${report.id}`)).status).toBe(200);
+    expect(stillPublic.body.items).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: report.id })]));
+    expect((await request(app).get(`/api/reports/${report.id}`)).status).toBe(404);
 
     const removed = await request(app)
       .delete(`/api/reports/${report.id}`)

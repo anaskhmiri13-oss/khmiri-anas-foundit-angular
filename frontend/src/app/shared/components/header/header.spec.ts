@@ -39,7 +39,7 @@ describe('Header', () => {
     expect(fixture.nativeElement.textContent).not.toContain('DÃ©connexion');
   });
 
-  it('shows the member and Mes annonces link, and clears the session on logout', async () => {
+  it('shows member navigation including Mes demandes and clears the session on logout', async () => {
     writeToken('jwt-token');
     const auth = TestBed.inject(AuthService);
     auth.currentUser.set(TEST_USER);
@@ -50,6 +50,10 @@ describe('Header', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Bonjour, Anas Khmiri');
     expect(fixture.nativeElement.textContent).toContain('Mes annonces');
+    expect(fixture.nativeElement.textContent).toContain('Mon profil');
+    expect(fixture.nativeElement.textContent).toContain('Mes messages');
+    expect(fixture.nativeElement.textContent).toContain('Mes demandes');
+    expect(fixture.nativeElement.querySelector('.header__nav a[href="/claims"]')).not.toBeNull();
 
     const button = fixture.nativeElement.querySelector(
       'button.header__logout'
