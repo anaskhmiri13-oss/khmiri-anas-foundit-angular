@@ -1,5 +1,5 @@
 @startuml
-title FoundIt — Modèle relationnel PostgreSQL
+title FoundIt - Modèle relationnel PostgreSQL (as-built)
 hide circle
 left to right direction
 skinparam linetype ortho
@@ -59,6 +59,30 @@ entity "item_reports\n(modèle actif)" as item_reports {
   deleted_at : TIMESTAMPTZ <<nullable>>
 }
 
+entity "conversations\n(modèle actif)" as conversations {
+  * id : UUID <<PK>>
+  --
+  item_report_id : UUID <<FK>>
+  owner_id : UUID <<FK>>
+  interested_user_id : UUID <<FK>>
+  last_message_at : TIMESTAMPTZ <<nullable>>
+  created_at : TIMESTAMPTZ
+  updated_at : TIMESTAMPTZ
+  ..
+  UK(item_report_id, interested_user_id)
+  CK(owner_id <> interested_user_id)
+}
+
+entity "messages\n(modèle actif)" as messages {
+  * id : UUID <<PK>>
+  --
+  conversation_id : UUID <<FK>>
+  sender_id : UUID <<FK>>
+  content : TEXT
+  read_at : TIMESTAMPTZ <<nullable>>
+  created_at : TIMESTAMPTZ
+}
+
 entity "claims\n(modèle hérité, non exposé par l'API)" as claims {
   * id : UUID <<PK>>
   --
@@ -88,44 +112,53 @@ entity "content_flags\n(modèle hérité, non exposé par l'API)" as content_fla
 
 users ||--o{ item_reports : "auteur / user_id"
 categories ||--o{ item_reports : "catégorie / category_id"
+item_reports ||--o{ conversations : "annonce / item_report_id"
+users ||--o{ conversations : "propriétaire / owner_id"
+users ||--o{ conversations : "intéressé / interested_user_id"
+conversations ||--o{ messages : "conversation / conversation_id"
+users ||--o{ messages : "expéditeur / sender_id"
+
 users ||--o{ claims : "demandeur / claimant_id"
 item_reports ||--o{ claims : "annonce / item_report_id"
 users ||--o{ content_flags : "signaleur / reporter_id"
 item_reports ||--o{ content_flags : "annonce / item_report_id"
 
 note right of item_reports
+  Modèle actif.
   Suppression logique via deleted_at.
-  Visibilité publique :
-  APPROVED, non RESOLVED et non supprimée.
-  Une création démarre PENDING / OPEN.
+  Visibilité publique backend :
+  APPROVED, non RESOLVED, non supprimée.
+  Création backend actuelle : APPROVED / OPEN.
 end note
 
-note right of claims
-  Table présente dans Prisma et la migration
-  SQL initiale, mais aucune route /api/claims
-  n'est enregistrée dans backend/src/app.ts.
+note right of conversations
+  Modèle actif (migration 20261211000000_add_private_messaging).
+  Unicité par (item_report_id, interested_user_id).
+  Participants distincts (CHECK).
+end note
 
-  L'index unique partiel claims_one_active_accepted_per_report_uk
-  limite à un Claim ACCEPTED par annonce.
-  Le modèle est hérité, hors parcours actif.
+note right of messages
+  Modèle actif.
+  content non vide (CHECK).
+  read_at nullable (marquage de lecture).
+end note
+
+note bottom of claims
+  Table/enums hérités (migration initiale).
+  Aucune route /api/claims enregistrée.
+  Index unique partiel : un seul ACCEPTED par annonce.
 end note
 
 note bottom of content_flags
-  Table présente dans Prisma et la migration
-  SQL initiale, mais aucun endpoint ContentFlag
-  n'est enregistré dans l'application Express.
-  Modèle hérité, hors parcours actif.
+  Table/enums hérités (migration initiale).
+  Aucun endpoint ContentFlag enregistré.
 end note
 
 note left of users
-  Les cinq tables sont réellement définies
-  dans backend/prisma/schema.prisma et dans
-  la migration initiale.
-
-  Les trois tables du périmètre applicatif
-  actif sont users, categories et item_reports.
-  Claims et content_flags sont conservées
-  pour la fidélité au schéma physique.
+  7 tables au total (migrations cumulées) :
+  - actives : users, categories, item_reports,
+    conversations, messages
+  - héritées : claims, content_flags
 end note
 
 @enduml

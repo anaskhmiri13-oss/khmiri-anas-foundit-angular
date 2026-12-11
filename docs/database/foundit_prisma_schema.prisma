@@ -1,8 +1,9 @@
 // FoundIt — miroir documentaire de backend/prisma/schema.prisma.
 // Source de vérité : backend/prisma/schema.prisma.
+// Snapshot documentaire : 2026-12-11 (inclut la messagerie privée Conversation/Message).
 // Le chemin output est ajusté pour ce fichier placé dans docs/database/.
 // Les CHECK, triggers updated_at et l'index unique partiel Claim ACCEPTED
-// restent définis par la migration SQL initiale du backend.
+// restent définis par les migrations SQL backend (pas entièrement gérés par Prisma).
 
 generator client {
   provider = "prisma-client"
@@ -11,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  // Prisma ORM 7 lit l'URL depuis backend/prisma.config.ts.
+  // Prisma ORM 7 lit l'URL de connexion depuis backend/prisma.config.ts.
 }
 
 enum UserRole {
@@ -99,9 +100,12 @@ model User {
   createdAt                DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  itemReports ItemReport[]  @relation("ReportAuthor")
-  claims      Claim[]       @relation("Claimant")
-  flags       ContentFlag[] @relation("FlagReporter")
+  itemReports             ItemReport[]   @relation("ReportAuthor")
+  claims                  Claim[]        @relation("Claimant")
+  flags                   ContentFlag[]  @relation("FlagReporter")
+  ownedConversations      Conversation[] @relation("ConversationOwner")
+  interestedConversations Conversation[] @relation("ConversationInterestedUser")
+  sentMessages            Message[]      @relation("MessageSender")
 
   @@map("users")
 }
@@ -137,10 +141,11 @@ model ItemReport {
   updatedAt        DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
 
-  user     User     @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  category Category @relation("ReportCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  claims   Claim[]
-  flags    ContentFlag[]
+  user          User           @relation("ReportAuthor", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category      Category       @relation("ReportCategory", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  claims        Claim[]
+  flags         ContentFlag[]
+  conversations Conversation[]
 
   @@index([type, country, city, categoryId, itemDate(sort: Desc)], map: "item_reports_candidate_search_idx")
   @@index([moderationStatus, resolutionStatus, createdAt(sort: Desc)], map: "item_reports_public_status_idx")
@@ -150,35 +155,37 @@ model ItemReport {
 }
 
 model Claim {
-  id                  String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  type                ClaimType
-  message             String      @db.Text
-  proofDetails        String?     @map("proof_details") @db.Text
-  status              ClaimStatus @default(PENDING)
-  itemReportId        String      @map("item_report_id") @db.Uuid
-  claimantId          String      @map("claimant_id") @db.Uuid
-  ownerConfirmedAt    DateTime?   @map("owner_confirmed_at") @db.Timestamptz(6)
-  claimantConfirmedAt DateTime?   @map("claimant_confirmed_at") @db.Timestamptz(6)
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type              ClaimType
+  message           String     @db.Text
+  proofDetails      String?    @map("proof_details") @db.Text
+  status            ClaimStatus @default(PENDING)
+  itemReportId      String     @map("item_report_id") @db.Uuid
+  claimantId        String     @map("claimant_id") @db.Uuid
+  ownerConfirmedAt  DateTime?  @map("owner_confirmed_at") @db.Timestamptz(6)
+  claimantConfirmedAt DateTime? @map("claimant_confirmed_at") @db.Timestamptz(6)
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   claimant   User       @relation("Claimant", fields: [claimantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([itemReportId, status, createdAt(sort: Desc)], map: "claims_report_status_created_idx")
   @@index([claimantId, createdAt(sort: Desc)], map: "claims_claimant_created_idx")
+  // The "one ACCEPTED claim per report" rule is enforced by the partial
+  // unique index in the SQL migration, which Prisma Client does not manage.
   @@map("claims")
 }
 
 model ContentFlag {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  reporterId   String    @map("reporter_id") @db.Uuid
-  itemReportId String    @map("item_report_id") @db.Uuid
-  reason       FlagReason
-  details      String?   @db.Text
-  status       FlagStatus @default(PENDING)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporterId  String    @map("reporter_id") @db.Uuid
+  itemReportId String   @map("item_report_id") @db.Uuid
+  reason      FlagReason
+  details     String?   @db.Text
+  status      FlagStatus @default(PENDING)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   reporter   User       @relation("FlagReporter", fields: [reporterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   itemReport ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -186,4 +193,40 @@ model ContentFlag {
   @@index([status, createdAt(sort: Desc)], map: "content_flags_status_created_idx")
   @@index([itemReportId, createdAt(sort: Desc)], map: "content_flags_report_created_idx")
   @@map("content_flags")
+}
+
+model Conversation {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  itemReportId     String    @map("item_report_id") @db.Uuid
+  ownerId          String    @map("owner_id") @db.Uuid
+  interestedUserId String    @map("interested_user_id") @db.Uuid
+  lastMessageAt    DateTime? @map("last_message_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  itemReport     ItemReport @relation(fields: [itemReportId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  owner          User       @relation("ConversationOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  interestedUser User       @relation("ConversationInterestedUser", fields: [interestedUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  messages       Message[]
+
+  @@unique([itemReportId, interestedUserId], map: "conversations_report_interested_user_uk")
+  @@index([ownerId, updatedAt(sort: Desc)], map: "conversations_owner_updated_idx")
+  @@index([interestedUserId, updatedAt(sort: Desc)], map: "conversations_interested_updated_idx")
+  @@map("conversations")
+}
+
+model Message {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  senderId       String    @map("sender_id") @db.Uuid
+  content        String    @db.Text
+  readAt         DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sender       User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([conversationId, createdAt(sort: Asc)], map: "messages_conversation_created_idx")
+  @@index([senderId, createdAt(sort: Desc)], map: "messages_sender_created_idx")
+  @@map("messages")
 }

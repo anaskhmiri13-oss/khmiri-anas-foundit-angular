@@ -6,11 +6,28 @@ skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 
 actor "Administrateur" as Admin
-boundary "Client HTTP\n(interface admin Angular absente)" as Client
+boundary "Interface Angular\n/admin/categories (adminGuard)" as Client
 control "Routeur Express\n/api/categories" as API
 participant "requireAuth + requireAdmin" as Auth
 participant "PrismaStore" as Store
 database "PostgreSQL" as DB
+
+== Consultation admin (chargement initial) ==
+Admin -> Client : Ouvrir /admin/categories
+Client -> API : GET /api/categories/admin\nAuthorization: Bearer JWT
+activate API
+API -> Auth : Vérifier JWT, compte ACTIVE et rôle ADMIN
+alt Non authentifié ou rôle insuffisant
+  Auth --> API : 401 / 403
+  API --> Client : 401 / 403
+else ADMIN autorisé
+  API -> Store : listCategories(includeInactive=true)
+  Store -> DB : SELECT categories ORDER BY name ASC
+  DB --> Store : Toutes les catégories (actives + inactives)
+  Store --> API : CategoryRecord[]
+  API --> Client : 200 OK + { items }
+end
+deactivate API
 
 == Création ==
 Admin -> Client : Saisir nom et description facultative
@@ -85,10 +102,9 @@ end
 deactivate API
 
 note over Admin,Client
-  Les écritures nécessitent ADMIN.
-  GET /api/categories est public et ne retourne
-  que les catégories actives.
-  Aucun écran d'administration Angular n'est
-  disponible dans la version actuelle.
+  L'interface Angular /admin/categories existe (protégée par adminGuard)
+  et consomme GET /api/categories/admin, POST, PATCH et DELETE /api/categories.
+  Ces opérations admin exigent un JWT valide et le rôle ADMIN.
+  GET /api/categories reste public et ne retourne que les catégories actives.
 end note
 @enduml

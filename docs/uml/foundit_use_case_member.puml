@@ -1,5 +1,5 @@
 @startuml
-title FoundIt — Cas d'utilisation du membre
+title FoundIt — Cas d'utilisation du membre (état actuel)
 left to right direction
 
 skinparam shadowing false
@@ -17,60 +17,95 @@ skinparam usecase {
   FontColor #0F172A
 }
 
-actor "Membre\n(MEMBER)" as Member
+actor "Visiteur\n(non authentifié)" as Visitor
+actor "Membre authentifié\n(MEMBER)" as Member
+
+rectangle "Accès public (authentification)" {
+  usecase "Créer un compte" as Register
+  usecase "Se connecter" as Login
+}
 
 rectangle "Espace membre FoundIt" {
-  package "Session" {
+  package "Session authentifiée" {
+    usecase "Consulter sa session\n(/auth/me)" as Me
     usecase "Se déconnecter" as Logout
   }
 
-  package "Signalements LOST / FOUND" {
-    usecase "Créer un signalement" as Create
-    usecase "Créer un signalement\nLOST" as Lost
-    usecase "Créer un signalement\nFOUND" as Found
+  package "Signalements" {
+    usecase "Publier un signalement\nLOST / FOUND" as Create
+    usecase "Consulter mes signalements" as Mine
     usecase "Modifier son propre\nsignalement" as Edit
     usecase "Supprimer son propre\nsignalement" as Delete
+    usecase "Résoudre son propre\nsignalement" as Resolve
+  }
+
+  package "Messagerie privée (Angular + API)" {
+    usecase "Contacter le propriétaire\nd'une annonce" as Contact
+    usecase "Consulter la liste\ndes conversations" as Conversations
+    usecase "Consulter une conversation" as Conversation
+    usecase "Envoyer un message" as Send
+    usecase "Marquer un message reçu\ncomme lu" as MarkRead
   }
 }
 
+Visitor -- Register
+Visitor -- Login
+
+Member -- Me
 Member -- Logout
 Member -- Create
+Member -- Mine
 Member -- Edit
 Member -- Delete
+Member -- Resolve
+Member -- Contact
+Member -- Conversations
+Member -- Conversation
+Member -- Send
+Member -- MarkRead
 
-Lost --|> Create
-Found --|> Create
+note right of Login
+  Endpoints publics (POST /api/auth/register,
+  POST /api/auth/login) accessibles au visiteur :
+  la connexion n'est pas réservée au membre.
+end note
 
 note right of Create
-  Préconditions :
-  - utilisateur authentifié par Bearer JWT ;
-  - compte ACTIVE ;
-  - catégorie existante et active ;
-  - date de l'objet non future.
-
-  Valeurs initiales imposées par l'API :
-  moderationStatus = PENDING ;
-  resolutionStatus = OPEN.
+  POST /api/reports (JWT requis).
+  Catégorie active, date non future.
+  Backend actuel : APPROVED / OPEN.
 end note
 
 note right of Edit
   PATCH /api/reports/:id.
-  Accès au propriétaire du signalement
-  ou à un compte ADMIN.
-  Si un champ principal est modifié sur
-  une annonce APPROVED, elle repasse à PENDING.
+  Propriétaire ou ADMIN.
+  Pas de retour automatique à PENDING.
 end note
 
 note right of Delete
   DELETE /api/reports/:id.
-  Accès au propriétaire ou à ADMIN.
-  La suppression est logique via deletedAt.
+  Propriétaire ou ADMIN.
+  Suppression logique (deletedAt).
 end note
 
-note bottom of Logout
-  POST /api/auth/logout retourne un message.
-  Le JWT est sans état : le client doit
-  supprimer son token localement.
+note right of Resolve
+  PATCH /api/reports/:id/resolve (UI Angular + API).
+  Propriétaire du signalement ou ADMIN.
+  Annonce obligatoirement APPROVED (400 REPORT_NOT_APPROVED sinon).
+  Action idempotente ; retire l'annonce de la visibilité publique.
+end note
+
+note right of Contact
+  Utilisateur connecté, non propriétaire, pour une
+  annonce APPROVED, OPEN et non supprimée.
+  POST /api/conversations renvoie 409 CONVERSATION_EXISTS
+  si elle existe ; Angular récupère alors la conversation existante.
+end note
+
+note bottom of Send
+  Envoi/réception réservés aux participants.
+  L'annonce doit rester éligible pour l'envoi.
+  Endpoints : /api/conversations/:id/messages...
 end note
 
 @enduml

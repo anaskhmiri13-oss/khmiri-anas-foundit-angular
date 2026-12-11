@@ -22,7 +22,7 @@ skinparam note {
   BorderColor #B45309
 }
 
-package "Modèle actif de l'application" {
+package "Modèle actif exposé par l'API" {
   class User <<entity>> {
     - id : UUID
     - fullName : String(120)
@@ -63,9 +63,26 @@ package "Modèle actif de l'application" {
     - updatedAt : DateTime
     - deletedAt : DateTime [0..1]
   }
-}
 
-package "Énumérations du modèle actif" {
+  class Conversation <<entity>> {
+    - id : UUID
+    - itemReportId : UUID
+    - ownerId : UUID
+    - interestedUserId : UUID
+    - lastMessageAt : DateTime [0..1]
+    - createdAt : DateTime
+    - updatedAt : DateTime
+  }
+
+  class Message <<entity>> {
+    - id : UUID
+    - conversationId : UUID
+    - senderId : UUID
+    - content : Text
+    - readAt : DateTime [0..1]
+    - createdAt : DateTime
+  }
+
   enum UserRole {
     MEMBER
     ADMIN
@@ -94,7 +111,7 @@ package "Énumérations du modèle actif" {
   }
 }
 
-package "Modèles hérités conservés dans Prisma et PostgreSQL\n(non exposés par les routes API actives)" {
+package "Modèles hérités persistés (aucune route active)" {
   class Claim <<legacy entity>> {
     - id : UUID
     - type : ClaimType
@@ -149,55 +166,81 @@ package "Modèles hérités conservés dans Prisma et PostgreSQL\n(non exposés 
   }
 }
 
-' Cardinalités et clés étrangères définies dans backend/prisma/schema.prisma.
-User "1" -- "0..*" ItemReport : auteur / userId
-Category "1" -- "0..*" ItemReport : catégorie / categoryId
+User "1" -- "0..*" ItemReport : publie >
+Category "1" -- "0..*" ItemReport : classe >
+ItemReport "1" -- "0..*" Conversation : concerne >
+User "1" -- "0..*" Conversation : propriétaire >
+User "1" -- "0..*" Conversation : intéressé >
+Conversation "1" -- "0..*" Message : contient >
+User "1" -- "0..*" Message : envoie >
 
-' Relations persistées héritées : conservées dans le schéma, mais sans routes API actives.
-User "1" -- "0..*" Claim : demandeur / claimantId
-ItemReport "1" -- "0..*" Claim : annonce / itemReportId
-User "1" -- "0..*" ContentFlag : signaleur / reporterId
-ItemReport "1" -- "0..*" ContentFlag : annonce / itemReportId
+User "1" -- "0..*" Claim : soumet >
+ItemReport "1" -- "0..*" Claim : reçoit >
+User "1" -- "0..*" ContentFlag : signale >
+ItemReport "1" -- "0..*" ContentFlag : fait l'objet de >
+
+User ..> UserRole
+User ..> AccountStatus
+ItemReport ..> ItemType
+ItemReport ..> ModerationStatus
+ItemReport ..> ResolutionStatus
+Claim ..> ClaimType
+Claim ..> ClaimStatus
+ContentFlag ..> FlagReason
+ContentFlag ..> FlagStatus
 
 note right of ItemReport
-  Cycle actif :
-  - création : PENDING / OPEN ;
-  - visibilité publique : APPROVED,
-    non RESOLVED et non supprimée ;
-  - modification d'un champ principal
-    sur une annonce APPROVED : retour
-    à PENDING ;
-  - suppression : renseignement de
-    deletedAt (suppression logique).
+  Modèle persistant (Prisma) :
+  moderationStatus / resolutionStatus ont
+  des valeurs par défaut PENDING / OPEN.
+
+  Règle métier backend actuelle (reports.ts) :
+  - création : APPROVED + OPEN, auteur = JWT,
+    catégorie existante et active, itemDate non future ;
+  - PATCH : propriétaire ou ADMIN, pas de retour
+    automatique à PENDING ;
+  - DELETE : propriétaire ou ADMIN, soft delete
+    (deletedAt renseigné) ;
+  - résolution : propriétaire ou ADMIN,
+    annonce APPROVED requise, idempotente ;
+  - visibilité publique : APPROVED, non RESOLVED,
+    non supprimée.
 end note
 
-note right of User
-  L'inscription publique crée toujours
-  un compte MEMBER / ACTIVE.
-  Le mot de passe est stocké sous forme
-  de hash ; il n'est jamais exposé par l'API.
+note right of Conversation
+  Messagerie privée active (routes exposées).
+  Une conversation relie une annonce, son
+  propriétaire et un utilisateur intéressé.
+  Contraintes/règles :
+  - unicité (itemReportId, interestedUserId) ;
+  - création interdite sur sa propre annonce ;
+  - annonce doit être APPROVED, OPEN, non supprimée ;
+  - participants dérivés côté serveur (JWT + owner).
+end note
 
-  sharePhoneAfterAcceptance demeure
-  un champ du schéma hérité ; aucun
-  workflow Claim actif ne l'utilise.
+note right of Message
+  Message rattaché à une conversation.
+  Lecture (GET) : réservée aux participants.
+  Envoi : participant + annonce encore APPROVED/OPEN.
+  Marquage lu : participant destinataire uniquement
+  (pas son propre message).
 end note
 
 note bottom of Claim
-  Modèle présent dans Prisma et dans
-  la migration SQL initiale.
-  Aucune route /api/claims n'est
-  enregistrée dans backend/src/app.ts.
-  Il n'appartient pas au périmètre
-  fonctionnel actif de cette version.
+  Tables/enums présents en base (Prisma + migration
+  initiale) mais aucun endpoint Claim n'est enregistré
+  dans backend/src/app.ts.
 end note
 
 note bottom of ContentFlag
-  Modèle présent dans Prisma et dans
-  la migration SQL initiale.
-  Aucune route /api/flags ou équivalente
-  n'est enregistrée dans backend/src/app.ts.
-  Il n'appartient pas au périmètre
-  fonctionnel actif de cette version.
+  Modèle hérité persistant. Aucun endpoint
+  de signalement de contenu n'est exposé
+  dans l'API Express actuelle.
 end note
 
+legend right
+  |= Couleur |= Signification |
+  | <#F8FAFC> | Modèle actif exposé par l'API |
+  | <#FFFBEB> | Modèle hérité / note de contrainte |
+endlegend
 @enduml

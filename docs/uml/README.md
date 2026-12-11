@@ -1,64 +1,64 @@
 # Diagrammes UML — FoundIt
 
-Les diagrammes sont maintenus en fichiers PlantUML (`.puml`) éditables et versionnables. Cette documentation décrit la version actuellement livrée : Angular, API Express + TypeScript et PostgreSQL via Prisma.
+Les diagrammes sont maintenus en fichiers PlantUML (`.puml`) éditables et versionnables. Cette documentation décrit l'état actuel du projet sur la branche `feat/private-messaging` (Angular + API Express/TypeScript + PostgreSQL/Prisma).
 
 ## Périmètre fonctionnel représenté
 
-- Inscription, connexion, restauration de session et déconnexion.
-- Consultation, recherche et filtrage des signalements publics.
-- Création de signalements LOST et FOUND.
-- Modification et suppression logique d'un signalement par son propriétaire ou ADMIN.
-- Gestion API des catégories, réservée à ADMIN pour les écritures.
-- Changement du statut de modération par ADMIN via l'endpoint disponible.
+- Visiteur (accès public) : consultation, recherche et filtrage des annonces publiques (excluant les annonces non `APPROVED`, `RESOLVED` ou supprimées logiquement), inscription et connexion (actions publiques non réservées au membre authentifié).
+- Membre authentifié (`MEMBER`, JWT) : consultation de sa session (`/auth/me`), déconnexion et création de signalements `LOST` / `FOUND`.
+- Consultation de « Mes signalements » (membre connecté) et détail propriétaire/admin (`/reports/mine/:id`).
+- Modification et suppression logique (`deletedAt`) d'un signalement par son propriétaire ou un `ADMIN`.
+- Résolution d'un signalement par son propriétaire ou un `ADMIN` (`PATCH /api/reports/:id/resolve` + actions Angular) : annonce obligatoirement `APPROVED`, action idempotente.
+- Gestion des catégories : consultation publique des catégories actives (`GET /api/categories`) ; gestion admin complète (`GET /api/categories/admin`, `POST`/`PATCH`/`DELETE /api/categories`) via l'écran Angular `/admin/categories` (`adminGuard`).
+- Modération d'un signalement par `ADMIN` via l'API (`PATCH /api/reports/:id/moderation`), sans écran Angular dédié ni file d'attente `PENDING`.
+- Messagerie privée liée à une annonce : création réservée à un utilisateur connecté non propriétaire pour une annonce `APPROVED`, `OPEN` et non supprimée (`POST /api/conversations` renvoie `409 CONVERSATION_EXISTS` si la conversation existe déjà ; Angular récupère alors la conversation existante), et échange/marquage lu (`/messages`, `/messages/:id`).
 
-Les demandes Claim, les signalements ContentFlag et le matching IA ne sont pas des parcours actifs de cette version.
+Les demandes Claim, les signalements ContentFlag et le matching IA ne sont pas des parcours actifs implémentés dans cette version.
 
 ## Diagrammes de cas d'utilisation
 
 | Fichier | Contenu |
 |---|---|
-| [foundit_use_case_global.puml](foundit_use_case_global.puml) | Acteurs Visiteur, Membre et Administrateur ; fonctionnalités publiques, CRUD des signalements et opérations admin disponibles par API. |
-| [foundit_use_case_member.puml](foundit_use_case_member.puml) | Déconnexion, création LOST/FOUND, modification et suppression de son propre signalement. |
-| [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Gestion des catégories et mise à jour du statut de modération via API. |
+| [foundit_use_case_global.puml](foundit_use_case_global.puml) | Vue globale : Visiteur (non authentifié), Membre authentifié (`MEMBER`), Administrateur (`ADMIN`) ; consultation/auth publiques, espace membre (dont résolution), messagerie, administration. |
+| [foundit_use_case_member.puml](foundit_use_case_member.puml) | Distinction Visiteur (inscription/connexion publiques) vs Membre authentifié (session, signalements dont résolution, messagerie privée). |
+| [foundit_use_case_admin.puml](foundit_use_case_admin.puml) | Cas administrateur : gestion catégories (`/admin/categories` + API) et modération/résolution (`APPROVED` requise). |
 
-**Limite UI :** les opérations d'administration existent dans l'API, mais l'interface d'administration Angular n'est pas livrée dans cette version.
+**Limites UI / exposition :** l'écran Angular d'administration des catégories (`/admin/categories`, `adminGuard`) existe et utilise `GET /api/categories/admin`. En revanche, la modération reste disponible uniquement par API (`PATCH /api/reports/:id/moderation`), sans écran Angular dédié ni file d'attente `PENDING`. La résolution (`PATCH /api/reports/:id/resolve`, propriétaire ou `ADMIN`, annonce `APPROVED` requise) est disponible côté API et déclenchable dans Angular (détail / « Mes signalements »). La messagerie privée est disponible en Angular (`/messages`, `/messages/:id`) pour les membres authentifiés.
 
 ## Diagramme de classes
 
 | Fichier | Contenu |
 |---|---|
-| [foundit_class_diagram.puml](foundit_class_diagram.puml) | Modèles actifs User, Category et ItemReport ; modèles hérités Claim et ContentFlag séparés visuellement. |
-| [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Attributs, énumérations, cardinalités, routes actives et statut des modèles hérités. |
-
-Le diagramme reflète le schéma Prisma réel. Claim et ContentFlag restent persistés dans le schéma et la migration SQL, mais leurs routes ne sont pas enregistrées dans `backend/src/app.ts`.
+| [foundit_class_diagram.puml](foundit_class_diagram.puml) | Modèles actifs (User, Category, ItemReport, Conversation, Message) et modèles hérités (Claim, ContentFlag) séparés. |
+| [foundit_class_diagram_notes.md](foundit_class_diagram_notes.md) | Attributs, relations, statuts, routes actives et statut des modèles hérités. |
 
 ## Diagrammes de séquence actifs
 
 | Fichier | Scénario |
 |---|---|
 | [foundit_sequence_authentication.puml](foundit_sequence_authentication.puml) | Inscription, connexion, restauration de session et déconnexion. |
-| [foundit_sequence_publish_report.puml](foundit_sequence_publish_report.puml) | Création d'un signalement et statuts initiaux PENDING / OPEN. |
-| [foundit_sequence_public_search.puml](foundit_sequence_public_search.puml) | Recherche avec filtres réels, pagination de réponse et détail public. |
-| [foundit_sequence_update_delete_report.puml](foundit_sequence_update_delete_report.puml) | Modification, retour à PENDING et suppression logique. |
-| [foundit_sequence_category_management.puml](foundit_sequence_category_management.puml) | Création, modification, activation/désactivation et suppression conditionnelle d'une catégorie. |
-| [foundit_sequence_admin_moderation.puml](foundit_sequence_admin_moderation.puml) | Mise à jour du statut PENDING / APPROVED / REJECTED par ADMIN. |
+| [foundit_sequence_publish_report.puml](foundit_sequence_publish_report.puml) | Création d'un signalement (statuts initiaux backend actuels). |
+| [foundit_sequence_public_search.puml](foundit_sequence_public_search.puml) | Recherche publique avec filtres/pagination et détail public. |
+| [foundit_sequence_update_delete_report.puml](foundit_sequence_update_delete_report.puml) | Modification et suppression logique d'un signalement. |
+| [foundit_sequence_category_management.puml](foundit_sequence_category_management.puml) | Gestion des catégories (écran Angular `/admin/categories` + `GET /api/categories/admin`, `POST`/`PATCH`/`DELETE`). |
+| [foundit_sequence_admin_moderation.puml](foundit_sequence_admin_moderation.puml) | Mise à jour du statut de modération par `ADMIN` (API uniquement, sans écran Angular ni file d'attente ; rappel visibilité publique). |
 
-Voir [les notes des séquences](foundit_sequence_diagrams_notes.md) pour les permissions et limites connues des endpoints.
+Voir [les notes des séquences](foundit_sequence_diagrams_notes.md). La messagerie privée est implémentée côté backend/frontend, mais un diagramme de séquence dédié reste à produire.
 
 ## Scénarios historiques conservés
 
-Les trois fichiers ci-dessous restent présents pour conserver la trace des propositions antérieures. Leur contenu les marque explicitement comme archivés :
+Les fichiers ci-dessous sont conservés sans suppression comme traces historiques / non actives (non implémentés dans l'application actuelle) :
 
 - [foundit_sequence_create_claim.puml](foundit_sequence_create_claim.puml)
 - [foundit_sequence_claim_resolution.puml](foundit_sequence_claim_resolution.puml)
 - [foundit_sequence_ai_matching.puml](foundit_sequence_ai_matching.puml)
 
-Ils ne sont pas inclus dans la liste des séquences actives.
+Ils ne doivent pas être interprétés comme des parcours actifs.
 
 ## Modèle relationnel
 
-Le modèle relationnel et son mapping Prisma sont documentés dans [`../database/README.md`](../database/README.md). Les diagrammes UML fonctionnels décrivent les parcours de l'application ; le modèle relationnel conserve aussi les modèles hérités encore présents dans PostgreSQL.
+Le modèle relationnel et les snapshots Prisma/SQL sont documentés dans [`../database/README.md`](../database/README.md). Le schéma physique conserve aussi les modèles hérités (`claims`, `content_flags`) sans routes actives.
 
 ## Prévisualisation
 
-Dans VS Code, ouvrir un fichier `.puml`, puis lancer `PlantUML: Preview Current Diagram`. Vérifier visuellement chaque diagramme avant d'exporter en SVG/PNG. La mise à jour distante des sources ne remplace pas cette vérification du rendu.
+Dans VS Code, ouvrir un fichier `.puml`, puis lancer `PlantUML: Preview Current Diagram` (extension PlantUML + Java/Graphviz selon votre installation).

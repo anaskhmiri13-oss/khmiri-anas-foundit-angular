@@ -1,116 +1,132 @@
-# FoundIt AI — Plateforme intelligente de gestion des objets perdus et trouvés
+# FoundIt — Plateforme de gestion des objets perdus et trouvés
 
-FoundIt AI est une application web Full Stack destinée à centraliser les déclarations d'objets perdus et trouvés, faciliter leur recherche et organiser les demandes de récupération. Son périmètre validé inclut un moteur de matching sémantique bilingue (français/anglais) basé sur un encodeur de phrases pré-entraîné puis adapté avec PyTorch.
+Dépôt GitHub : `anaskhmiri13-oss/khmiri-anas-foundit-angular` (branche `feat/private-messaging`).
 
-## Objectifs
+FoundIt est une application web full-stack permettant de publier et consulter des annonces d'objets perdus (`LOST`) ou trouvés (`FOUND`), de rechercher des annonces, et d'échanger via une messagerie privée liée à une annonce. Le projet inclut aussi un périmètre documentaire (UML, base de données, cahier des charges, rapport et présentation).
 
-- Publier et consulter des annonces d'objets perdus (`LOST`) ou trouvés (`FOUND`).
-- Rechercher et filtrer les annonces par mot-clé, type, catégorie, lieu et date.
-- Envoyer et traiter des demandes de mise en relation.
-- Obtenir des suggestions de correspondance sémantique entre annonces LOST et FOUND (FR/EN).
-- Administrer les utilisateurs, les catégories et la modération.
+> État actuel (branche `feat/private-messaging`) : le MVP applicatif est implémenté (Angular + API Express/TypeScript + PostgreSQL/Prisma + Docker). **Le matching IA est définitivement exclu** de cette version ; les workflows Claim et ContentFlag ne sont pas implémentés comme parcours actifs.
 
-## Stack technique prévue
+## Fonctionnalités actuelles
+
+### Disponibles dans Angular (frontend)
+- Visiteur (accès public) : accueil, recherche/filtrage public, détail d'annonce (les vues publiques excluent les annonces non `APPROVED`, `RESOLVED` ou supprimées), inscription (`/register`) et connexion (`/login`, endpoints publics non réservés au membre).
+- Membre authentifié (JWT) : restauration de session (`/auth/me`), déconnexion, création d'annonce `LOST`/`FOUND`, « Mes signalements » (liste/détail), modification, suppression logique et résolution (`APPROVED` requise) de ses annonces.
+- Messagerie privée (`/messages`, `/messages/:id`) : création de conversation réservée à un utilisateur connecté non propriétaire pour une annonce `APPROVED`, `OPEN` et non supprimée (l'API renvoie `409 CONVERSATION_EXISTS` si la conversation existe déjà ; Angular récupère alors la conversation existante), échange de messages et marquage comme lu.
+- Administration des catégories (`/admin/categories`, `adminGuard`) : consultation complète (`GET /api/categories/admin`), création, modification, activation/désactivation et suppression si non utilisée.
+
+### Exposées par l'API (backend) sans écran Angular dédié
+- Modération d'annonce : `PATCH /api/reports/:id/moderation` (`ADMIN`), sans écran Angular dédié ni file d'attente `PENDING`.
+- Résolution d'annonce : `PATCH /api/reports/:id/resolve` (propriétaire du signalement ou `ADMIN`, annonce obligatoirement `APPROVED`, action idempotente ; également déclenchable dans Angular depuis le détail d'annonce et « Mes signalements »).
+
+### Historiques / non implémentés (à ne pas présenter comme disponibles)
+- Workflows Claim / restitution formalisée.
+- Signalements de contenu (ContentFlag).
+- Matching IA (aucun service/endpoint actif dans cette version).
+- Gestion utilisateurs/statistiques/admin global.
+
+### Architecture Angular (points techniques clés)
+- **Communication composant** : `ReportCard` (`input.required`, `input`, `output`).
+- **Directives** : contrôle de flux (`@if`, `@for`), routage (`routerLink`, `routerLinkActive`), formulaires (`ReactiveFormsModule`) et liaisons de classes (`[class.*]`).
+- **Pipe personnalisé** : `ReportTypeLabelPipe` (`reportTypeLabel`).
+- **Services, `HttpClient` et Signals** : `AuthService`, `CategoriesService`, `ReportsService`, `ConversationsService`, plus `authInterceptor` (Bearer JWT) et guards (`authGuard`, `adminGuard`).
+- **Reactive Forms avec validateurs personnalisés** : `notFutureDate` (annonce), `passwordsMatch` et `meaningfulName` (inscription).
+- **CRUD complet sur 2 entités minimum** : `ItemReport` (création, recherche/détail, édition, résolution, suppression logique) et `Category` (liste publique/admin, création, modification/activation, suppression).
+
+## Stack technique
 
 | Partie | Technologie |
 |---|---|
-| Frontend | Angular, TypeScript, Signals, Reactive Forms, Router, HttpClient |
+| Frontend | Angular (standalone), TypeScript, Router, Reactive Forms, HttpClient |
 | Backend | Node.js, Express, TypeScript |
 | Base de données | PostgreSQL |
-| ORM | Prisma |
-| Service IA | Python, FastAPI, PyTorch, Sentence Transformers (périmètre validé v1.2) |
-| Documentation API | OpenAPI / Swagger UI |
+| ORM / migrations | Prisma |
+| API docs | OpenAPI / Swagger UI |
 | Conteneurisation | Docker, Docker Compose, Nginx |
-| Gestion de versions | Git et GitHub |
 
 ## Structure du dépôt
 
 ```text
-foundit/
+.
 ├── README.md
+├── docker-compose.yml
 ├── .env.example
-├── .gitignore
-├── frontend/
-├── backend/
-├── ai-service/             # Service Python/FastAPI prévu pour FoundIt AI
+├── frontend/                # Application Angular
+├── backend/                 # API Express + Prisma
 ├── docs/
-│   ├── api/
-│   ├── cahier-des-charges/
-│   ├── uml/
-│   └── database/
+│   ├── api/                 # Contrat API as-built
+│   ├── cahier-des-charges/  # Spécifications
+│   ├── database/            # Modèle relationnel / snapshots Prisma-SQL
+│   └── uml/                 # Diagrammes UML (actifs + historiques)
 ├── rapport/
 └── presentation/
 ```
 
-## État du projet
+## Démarrage avec Docker (recommandé)
 
-Le cahier des charges FoundIt AI v1.2 reste la référence fonctionnelle validée.
+1. Si `.env` n'existe pas, créer depuis `.env.example` (sans écraser un `.env` existant) et renseigner des valeurs locales robustes pour `POSTGRES_PASSWORD` et `JWT_SECRET`.
+2. Démarrer la stack :
 
-- **Frontend Angular** : parcours public (accueil, recherche, détail, création, connexion, inscription) branché sur l'API via `HttpClient`. La recherche filtre par mot-clé, type, catégorie, pays et ville ; les nouvelles annonces sont publiées immédiatement avec le statut `APPROVED`.
-- **Backend Express** : MVP opérationnel (authentification JWT, catégories, annonces avec modération) avec Prisma/PostgreSQL et tests sans base.
-- **Docker Compose** : stack PostgreSQL, API Express et frontend Angular servi par Nginx (`docker compose up --build`).
-- **Modération** : l'API expose `PATCH /reports/:id/moderation` pour les administrateurs, mais aucune interface d'administration n'est encore disponible.
-- **Pas encore implémenté** : demandes de mise en relation, signalements, administration avancée, matching sémantique.
+```powershell
+docker compose up -d --build db migrate api
+```
 
-## Documentation
-
-- [Cahier des charges FoundIt v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md) — version de référence initiale.
-- [Cahier des charges FoundIt AI v1.2](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.2.md) — périmètre IA validé.
-- [Diagramme global de cas d'utilisation](docs/uml/foundit_use_case_global.puml)
-- [Cas d'utilisation détaillés du membre](docs/uml/foundit_use_case_member.puml)
-- [Cas d'utilisation détaillés de l'administrateur](docs/uml/foundit_use_case_admin.puml)
-- [Diagramme de classes FoundIt AI](docs/uml/foundit_class_diagram.puml)
-- [Notes de conception du diagramme de classes](docs/uml/foundit_class_diagram_notes.md)
-- [Index des diagrammes de séquence](docs/uml/foundit_sequence_diagrams_notes.md)
-- [Modèle relationnel PostgreSQL](docs/database/foundit_relational_model.md)
-- [Diagramme relationnel](docs/database/foundit_relational_model.puml)
-- [DDL PostgreSQL](docs/database/foundit_postgresql_schema.sql)
-- [Mapping Prisma proposé](docs/database/foundit_prisma_schema.prisma)
-- [Contrat API du MVP](docs/api/foundit-api.md)
-- Frontend : `http://localhost:8080`
-- API via Nginx : `http://localhost:8080/api`
-- Swagger UI : `http://localhost:8080/api-docs`
-- OpenAPI JSON : `http://localhost:8080/api-docs.json` (routes protégées par Bearer JWT).
-- `docs/cahier-des-charges/` : spécifications fonctionnelles et techniques.
-- `docs/uml/` : diagrammes UML.
-- `docs/database/` : conception PostgreSQL et mapping Prisma.
-
-## Démarrage Docker complet
-
-Si `.env` n'existe pas, créez-le depuis `.env.example` sans écraser un fichier existant, puis remplacez `POSTGRES_PASSWORD` et `JWT_SECRET` par des valeurs locales robustes. Depuis la racine du dépôt :
+ou la stack complète (incluant frontend Nginx) :
 
 ```powershell
 docker compose up --build
 ```
 
-Le service ponctuel `migrate` applique les migrations avec `prisma migrate deploy` avant le démarrage de l'API. Pour arrêter les conteneurs sans supprimer le volume PostgreSQL :
+3. Peupler les données initiales de démonstration (catégories + comptes `admin@foundit.local` et `member@foundit.local`, mot de passe par défaut `Admin12345` configurable via `SEED_PASSWORD`) :
+
+```powershell
+docker compose exec api npm run db:seed
+```
+
+4. Arrêter sans supprimer les données :
 
 ```powershell
 docker compose down
-````
+```
 
+> Ne pas utiliser `docker compose down -v` ni `prisma migrate reset` si vous devez préserver les données.
 
-## Configuration locale
+## URLs locales (configuration par défaut)
 
-1. Si `.env` n'existe pas, le créer depuis `.env.example` sans écraser un fichier existant, puis renseigner `POSTGRES_PASSWORD` et `JWT_SECRET`.
-2. Démarrer toute la stack : `docker compose up --build` (PostgreSQL, migrations Prisma, API et frontend Nginx).
-3. Charger les données de démonstration si nécessaire : `docker compose exec api npm run db:seed`. Les migrations sont appliquées par le service `migrate` au démarrage.
-4. Lancer le frontend depuis `frontend/` : `npm install`, `npm start` (http://localhost:4200). En développement, l'URL de l'API est définie dans `frontend/src/environments/environment.ts`.
-5. Ne jamais committer `.env`, des mots de passe, des jetons ou des clés secrètes.
+- Application Angular (Docker/Nginx) : `http://localhost:8080`
+- API via Nginx : `http://localhost:8080/api`
+- API directe (backend Express) : `http://localhost:3000/api`
+- Swagger UI (via Nginx) : `http://localhost:8080/api-docs`
+- Swagger UI (direct API) : `http://localhost:3000/api-docs`
+- OpenAPI JSON : `http://localhost:8080/api-docs.json`
+- Frontend dev (Angular CLI) : `http://localhost:4200` (`npm start` dans `frontend/`)
 
-Le détail des routes et des règles métier implémentées est dans [docs/api/foundit-api.md](docs/api/foundit-api.md).
+## Capture Swagger UI
 
-## Organisation Git
+![Capture Swagger UI — FoundIt AI API](docs/api/swagger-ui.png)
 
-Branches prévues :
+## Tests unitaires
 
-- `main` : version stable.
-- `feature/...` : développement d'une fonctionnalité.
-- `docs/...` : documentation et conception.
-- `fix/...` : correction d'un problème.
+- **Backend** (`backend/`) : `npm test` (42 tests Vitest / Supertest sur `auth`, `categories`, `reports`, `conversations` et validation OpenAPI).
+- **Frontend** (`frontend/`) : `npx ng test --watch=false` (116 tests Vitest sur les services, guards, interceptor, pipe personnalisé et composants).
 
-Les changements seront intégrés par Pull Request et suivis avec GitHub Issues et GitHub Projects.
+## Livrables et documentation
 
-## Sources et crédits
+- [Contrat API (as-built)](docs/api/foundit-api.md)
+- [Documentation UML](docs/uml/README.md)
+- [Diagramme de cas d'utilisation global](docs/uml/foundit_use_case_global.puml)
+- [Cas d'utilisation membre](docs/uml/foundit_use_case_member.puml)
+- [Cas d'utilisation administrateur](docs/uml/foundit_use_case_admin.puml)
+- [Modèle relationnel / base de données](docs/database/README.md)
+- [Cahier des charges v1.1](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.1.md)
+- [Cahier des charges v1.2 (périmètre IA historique, exclu)](docs/cahier-des-charges/FoundIt_Cahier_des_charges_v1.2.md)
+- [Dossier rapport](rapport/README.md)
+- [Dossier présentation](presentation/README.md)
 
-Les dépendances, ressources graphiques, tutoriels et sources externes utilisés pendant le développement seront référencés ici.
+## Sources et bibliothèques principales
+
+Angular, RxJS, Node.js, Express, TypeScript, Prisma ORM, PostgreSQL, Zod, `bcryptjs`, `jsonwebtoken`, `swagger-ui-express`, Vitest, Supertest, Docker et Nginx.
+
+## Notes
+
+- Les diagrammes de séquence historiques conservés sans suppression dans `docs/uml/` (`foundit_sequence_create_claim.puml`, `foundit_sequence_claim_resolution.puml`, `foundit_sequence_ai_matching.puml`) ne représentent pas des parcours actifs.
+- La source de vérité fonctionnelle/API est le code backend + OpenAPI (`docs/api/foundit-api.md`).

@@ -1,17 +1,16 @@
 # FoundIt — Notes du diagramme de classes
 
-**Référence technique :** `backend/prisma/schema.prisma`, `backend/src/types.ts`, `backend/src/app.ts` et les routeurs Express actifs.  
-**Périmètre fonctionnel actif :** authentification, catégories et signalements LOST/FOUND.  
-**Statut :** documentation alignée sur la branche `feat/frontend-angular-foundit`.
+**Référence technique :** `backend/prisma/schema.prisma`, `backend/src/types.ts`, `backend/src/app.ts`, `backend/src/auth.ts`, `backend/src/categories.ts`, `backend/src/reports.ts`, `backend/src/conversations.ts`, `backend/src/store.ts`.
+**Périmètre as-built :** authentification, catégories, signalements LOST/FOUND, messagerie privée (conversations/messages). Branche de référence documentaire : `feat/private-messaging`.
 
 ## 1. Lecture du diagramme
 
 Le diagramme distingue deux choses qui ne doivent pas être confondues :
 
-- **Modèle actif de l'application** : `User`, `Category` et `ItemReport`, utilisés par les endpoints Express enregistrés.
-- **Modèles hérités persistés** : `Claim` et `ContentFlag`, encore présents dans le schéma Prisma et la migration SQL initiale, mais sans route API active dans cette version.
+- **Modèle actif exposé par l'API** : `User`, `Category`, `ItemReport`, `Conversation`, `Message` — utilisés par les routeurs Express enregistrés.
+- **Modèles hérités persistés** : `Claim` et `ContentFlag` — encore présents dans le schéma Prisma et les migrations SQL, mais **sans route API active** dans cette version.
 
-Les classes représentent le modèle de données. Les fonctions Express sont représentées dans les diagrammes de séquence plutôt que comme des classes de service inventées.
+Les classes représentent le modèle de données (Prisma / types). Les règles d'autorisation et les workflows sont portés par les handlers Express et le store, non par des classes de service fictives.
 
 ## 2. Entités actives
 
@@ -23,13 +22,11 @@ Les classes représentent le modèle de données. Les fonctions Express sont rep
 | `fullName` | VARCHAR(120) | Nom complet |
 | `email` | VARCHAR(255) | Unique, normalisé à l'inscription |
 | `passwordHash` | VARCHAR(255) | Hash bcrypt, jamais retourné |
-| `phone` | VARCHAR(30), nullable | Facultatif |
-| `sharePhoneAfterAcceptance` | Boolean | Champ conservé dans le schéma, hérité du périmètre Claim |
-| `role` | UserRole | MEMBER par défaut ; ADMIN contrôlé côté serveur |
-| `accountStatus` | AccountStatus | ACTIVE par défaut |
-| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
-
-Les routes d'authentification créent des comptes MEMBER actifs, vérifient le mot de passe avec bcrypt et émettent un JWT à la connexion. Le middleware recharge l'utilisateur et refuse les comptes suspendus. Le rôle n'est pas fourni par le formulaire d'inscription.
+| `phone` | VARCHAR(30) | Optionnel |
+| `sharePhoneAfterAcceptance` | BOOLEAN | Préférence persistée (pas de workflow Claim actif exposé) |
+| `role` | `UserRole` | `MEMBER` par défaut |
+| `accountStatus` | `AccountStatus` | `ACTIVE` ou `SUSPENDED` |
+| `createdAt` / `updatedAt` | TIMESTAMPTZ | Audit |
 
 ### Category
 
@@ -37,11 +34,9 @@ Les routes d'authentification créent des comptes MEMBER actifs, vérifient le m
 |---|---|---|
 | `id` | UUID | Clé primaire |
 | `name` | VARCHAR(80) | Unique |
-| `description` | TEXT, nullable | Facultatif |
-| `isActive` | Boolean | Vrai par défaut |
-| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
-
-La consultation publique ne retourne que les catégories actives. La création, la modification et la suppression nécessitent une authentification et le rôle ADMIN. La suppression est refusée tant que des annonces référencent la catégorie.
+| `description` | TEXT | Optionnelle |
+| `isActive` | BOOLEAN | Filtre les catégories proposées en création de signalement |
+| `createdAt` / `updatedAt` | TIMESTAMPTZ | Audit |
 
 ### ItemReport
 
@@ -50,71 +45,116 @@ La consultation publique ne retourne que les catégories actives. La création, 
 | `id` | UUID | Clé primaire |
 | `title` | VARCHAR(160) | Titre |
 | `description` | TEXT | Description |
-| `type` | ItemType | LOST ou FOUND |
-| `country`, `city` | VARCHAR(100) | Localisation |
-| `locationDetails` | TEXT, nullable | Précision facultative |
-| `itemDate` | DATE | Date de perte ou de découverte |
-| `imageUrl` | TEXT, nullable | URL facultative |
-| `moderationStatus` | ModerationStatus | PENDING par défaut |
-| `resolutionStatus` | ResolutionStatus | OPEN par défaut |
-| `userId` | UUID | FK obligatoire vers User |
-| `categoryId` | UUID | FK obligatoire vers Category |
-| `createdAt`, `updatedAt` | TIMESTAMPTZ | Horodatages |
-| `deletedAt` | TIMESTAMPTZ, nullable | Suppression logique |
+| `type` | `ItemType` | `LOST` ou `FOUND` |
+| `country` | VARCHAR(100) | Pays |
+| `city` | VARCHAR(100) | Ville |
+| `locationDetails` | TEXT | Optionnel |
+| `itemDate` | DATE | Date de perte/trouvaille (non future à la validation) |
+| `imageUrl` | TEXT | URL optionnelle |
+| `moderationStatus` | `ModerationStatus` | Défaut schéma Prisma : `PENDING` |
+| `resolutionStatus` | `ResolutionStatus` | Défaut schéma Prisma : `OPEN` |
+| `userId` | UUID | Auteur (`User`) |
+| `categoryId` | UUID | Catégorie (`Category`) |
+| `createdAt` / `updatedAt` | TIMESTAMPTZ | Audit |
+| `deletedAt` | TIMESTAMPTZ | Suppression logique |
 
-Une annonce nouvellement créée reçoit les statuts PENDING / OPEN. La liste et le détail publics masquent les annonces non approuvées, résolues ou supprimées. La modification d'un champ principal d'une annonce APPROVED la renvoie à PENDING. La suppression d'une annonce renseigne `deletedAt`.
+### Conversation
 
-## 3. Énumérations réellement définies
-
-| Énumération | Valeurs |
-|---|---|
-| UserRole | MEMBER, ADMIN |
-| AccountStatus | ACTIVE, SUSPENDED |
-| ItemType | LOST, FOUND |
-| ModerationStatus | PENDING, APPROVED, REJECTED |
-| ResolutionStatus | OPEN, IN_PROGRESS, RESOLVED |
-| ClaimType (héritée) | OWNER_CLAIM, FINDER_SIGNAL |
-| ClaimStatus (héritée) | PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED |
-| FlagReason (héritée) | SPAM, INAPPROPRIATE, FRAUD, DUPLICATE, OTHER |
-| FlagStatus (héritée) | PENDING, UNDER_REVIEW, ACTION_TAKEN, DISMISSED |
-
-## 4. Associations et cardinalités
-
-| Relation | Cardinalité | Justification |
+| Attribut | Type | Remarque |
 |---|---|---|
-| User — ItemReport | User 1 / ItemReport 0..* | Chaque annonce possède exactement un auteur ; un utilisateur peut publier plusieurs annonces. |
-| Category — ItemReport | Category 1 / ItemReport 0..* | Chaque annonce référence exactement une catégorie ; une catégorie peut être utilisée par plusieurs annonces. |
-| User — Claim | User 1 / Claim 0..* | FK `claims.claimant_id`, modèle hérité. |
-| ItemReport — Claim | ItemReport 1 / Claim 0..* | FK `claims.item_report_id`, modèle hérité. |
-| User — ContentFlag | User 1 / ContentFlag 0..* | FK `content_flags.reporter_id`, modèle hérité. |
-| ItemReport — ContentFlag | ItemReport 1 / ContentFlag 0..* | FK `content_flags.item_report_id`, modèle hérité. |
+| `id` | UUID | Clé primaire |
+| `itemReportId` | UUID | Annonce concernée (`ItemReport`) |
+| `ownerId` | UUID | Propriétaire de l'annonce (`User`) |
+| `interestedUserId` | UUID | Utilisateur intéressé (`User`) |
+| `lastMessageAt` | TIMESTAMPTZ | Date du dernier message (nullable) |
+| `createdAt` / `updatedAt` | TIMESTAMPTZ | Audit |
 
-Les cardinalités sont déduites des FK obligatoires et des relations Prisma. Le côté parent peut exister sans enfant ; chaque ligne enfant référence exactement un parent.
+Contraintes/règles réelles : unicité (`itemReportId`, `interestedUserId`) ; interdiction d'auto-conversation ; création autorisée seulement si l'annonce est `APPROVED`, `OPEN` et non supprimée.
 
-## 5. Services et routes actifs
+### Message
 
-Aucun service de matching, client FastAPI ou DTO IA n'est représenté : ces éléments ne sont pas présents dans l'application Express active.
-
-| Domaine | Routes actives | Autorisations principales |
+| Attribut | Type | Remarque |
 |---|---|---|
-| Authentification | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Inscription/connexion publiques ; logout et profil protégés |
-| Catégories | `GET /api/categories`, `POST /api/categories`, `PATCH /api/categories/:id`, `DELETE /api/categories/:id` | Lecture publique ; écritures ADMIN |
-| Signalements | `GET /api/reports`, `GET /api/reports/:id`, `POST /api/reports`, `PATCH /api/reports/:id`, `DELETE /api/reports/:id`, `PATCH /api/reports/:id/moderation` | Lecture publique filtrée ; création authentifiée ; modification/suppression propriétaire ou ADMIN ; modération ADMIN |
+| `id` | UUID | Clé primaire |
+| `conversationId` | UUID | Conversation parente |
+| `senderId` | UUID | Expéditeur (`User`) |
+| `content` | TEXT | Contenu (1..2000 côté validation API) |
+| `readAt` | TIMESTAMPTZ | Date de lecture (nullable) |
+| `createdAt` | TIMESTAMPTZ | Date de création |
 
-La route de modération modifie uniquement `moderationStatus` (PENDING, APPROVED ou REJECTED). Il n'existe pas d'endpoint actif de file d'attente des annonces en attente. L'API de catégories est disponible, mais l'interface d'administration Angular n'est pas livrée dans cette version.
+## 3. Modèles hérités persistés (non exposés par des routes actives)
 
-## 6. Modèles hérités : statut technique
+### Claim
 
-`Claim` et `ContentFlag` figurent toujours dans `backend/prisma/schema.prisma` et dans `backend/prisma/migrations/20261130000000_init/migration.sql`. Leurs tables et relations ne sont donc pas effacées de la base de données.
+Présent dans Prisma/migration initiale (`claims`, enums `claim_type`/`claim_status`, index, règle d'unicité partielle ACCEPTED en SQL). **Aucune route `/api/claims` ni route claim sous reports n'est enregistrée** dans `app.ts`.
 
-Cependant, `backend/src/app.ts` n'enregistre que les routeurs `/api/auth`, `/api/categories` et `/api/reports`. Les parcours de demande de mise en relation, de restitution et de signalement de contenu ne sont pas exposés dans l'API actuelle. Ils sont par conséquent exclus des cas d'utilisation et des séquences actives.
+### ContentFlag
 
-Le matching IA (Python/FastAPI/PyTorch) n'est pas une fonctionnalité implémentée dans cette branche et ne fait pas partie du modèle actif.
+Présent dans Prisma/migration initiale (`content_flags`, enums `flag_reason`/`flag_status`). **Aucune route de signalement de contenu n'est enregistrée** dans `app.ts`.
 
-## 7. Limites de ce diagramme
+Ces modèles sont conservés dans le diagramme pour refléter fidèlement la base ; ils ne représentent pas des fonctionnalités actives exposées.
 
-- Le diagramme décrit les données et leurs relations ; il ne signifie pas que chaque champ est exposé dans les réponses publiques.
-- `passwordHash` n'est jamais exposé par les DTO publics.
-- `userId` est retiré de la représentation publique d'une annonce ; le détail ajoute un identifiant de propriétaire pour les contrôles d'interface.
-- Les règles d'accès et les transitions de statut sont détaillées dans les diagrammes de séquence et dans le code backend.
-- Les modèles hérités sont affichés uniquement pour conserver la cohérence entre UML, Prisma et PostgreSQL.
+## 4. Relations
+
+| Relation | Cardinalité | Statut | Implémentation |
+|---|---|---|---|
+| User publie ItemReport | 1..0..* | Actif | `item_reports.user_id -> users.id` |
+| Category classe ItemReport | 1..0..* | Actif | `item_reports.category_id -> categories.id` |
+| ItemReport a des Conversation | 1..0..* | Actif | `conversations.item_report_id -> item_reports.id` |
+| User (owner) participe à Conversation | 1..0..* | Actif | `conversations.owner_id -> users.id` |
+| User (intéressé) participe à Conversation | 1..0..* | Actif | `conversations.interested_user_id -> users.id` |
+| Conversation contient Message | 1..0..* | Actif | `messages.conversation_id -> conversations.id` |
+| User envoie Message | 1..0..* | Actif | `messages.sender_id -> users.id` |
+| User soumet Claim | 1..0..* | Hérité | `claims.claimant_id -> users.id` |
+| ItemReport reçoit Claim | 1..0..* | Hérité | `claims.item_report_id -> item_reports.id` |
+| User signale ContentFlag | 1..0..* | Hérité | `content_flags.reporter_id -> users.id` |
+| ItemReport fait l'objet de ContentFlag | 1..0..* | Hérité | `content_flags.item_report_id -> item_reports.id` |
+
+## 5. Règles métier reflétées par le backend actuel
+
+- **Authentification** : inscription/login/me/logout ; JWT Bearer ; utilisateur rechargé depuis le store à chaque requête protégée ; compte `SUSPENDED` refusé.
+- **Catégories** : `GET /api/categories` public (actives). `GET /api/categories/admin` + POST/PATCH/DELETE réservés ADMIN. Suppression refusée si la catégorie est utilisée (`CATEGORY_IN_USE`).
+- **Signalements (création)** : `POST /api/reports` authentifié ; auteur = JWT ; catégorie existante/active ; `itemDate` valide et non future ; statuts initiaux imposés par le backend = **`APPROVED` / `OPEN`**.
+- **Signalements (lecture)** : `GET /api/reports` public (filtres + pagination) et `GET /api/reports/:id` public ne retournent que les annonces **APPROVED, non RESOLVED, non supprimées**. `GET /api/reports/mine` retourne les annonces non supprimées du compte authentifié (filtres/pagination). `GET /api/reports/mine/:id` : propriétaire ou ADMIN.
+- **Signalements (modification)** : `PATCH /api/reports/:id` propriétaire ou ADMIN ; validation partielle ; catégorie active si fournie ; `itemDate` non future si fournie ; **pas de retour automatique à `PENDING`**.
+- **Modération** : `PATCH /api/reports/:id/moderation` ADMIN ; `moderationStatus` ∈ {`PENDING`,`APPROVED`,`REJECTED`}.
+- **Résolution** : `PATCH /api/reports/:id/resolve` propriétaire ou ADMIN ; annonce doit être `APPROVED` ; marque `RESOLVED` (idempotente si déjà résolue).
+- **Suppression** : `DELETE /api/reports/:id` propriétaire ou ADMIN ; suppression logique (`deletedAt`).
+- **Messagerie** : routes `/api/conversations` actives (liste, création, détail, liste messages, envoi message, marquage lu). Accès participant uniquement. Création/envoi soumis aux règles d'éligibilité de l'annonce (APPROVED/OPEN/non supprimée) et anti-auto-conversation/anti-doublon.
+
+## 6. Routes/backend réellement exposés (synthèse)
+
+Le tableau ci-dessous répertorie les **routes métier** exposées par les routeurs enregistrés.
+
+| Domaine | Routes actives (métier) | Accès |
+|---|---|---|
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Auth |
+| Catégories | `GET /api/categories`, `GET /api/categories/admin`, `POST /api/categories`, `PATCH /api/categories/:id`, `DELETE /api/categories/:id` | Public / ADMIN |
+| Signalements | `GET /api/reports`, `POST /api/reports`, `GET /api/reports/mine`, `GET /api/reports/mine/:id`, `GET /api/reports/:id`, `PATCH /api/reports/:id`, `PATCH /api/reports/:id/moderation`, `PATCH /api/reports/:id/resolve`, `DELETE /api/reports/:id` | Public / Auth / Owner ou ADMIN / ADMIN |
+| Conversations | `GET /api/conversations`, `POST /api/conversations`, `GET /api/conversations/:id`, `GET /api/conversations/:id/messages`, `POST /api/conversations/:id/messages`, `PATCH /api/conversations/:id/messages/:messageId/read` | Auth + participant |
+
+Aucun routeur n'est enregistré pour Claim, ContentFlag, matching IA, ou administration utilisateurs/stats.
+
+### Routes techniques également présentes (`backend/src/app.ts`)
+
+| Route | Rôle | Accès |
+|---|---|---|
+| `GET /api/health` | Sonde de disponibilité de l'API | Public |
+| `GET /api-docs.json` | Spécification OpenAPI JSON | Public |
+| `GET /api-docs` | Interface Swagger UI | Public |
+
+## 7. Invariants techniques à retenir
+
+- Les champs `updatedAt` sont gérés côté Prisma/DB (`@updatedAt` + trigger SQL de migration).
+- `email` (User) et `name` (Category) sont uniques.
+- Conversation a une contrainte d'unicité (`itemReportId`, `interestedUserId`).
+- Les relations Prisma critiques utilisent `onDelete: Restrict`.
+- La contrainte "un seul claim ACCEPTED par report" est une règle SQL/migration (partielle) héritée ; elle n'est pas gérée par Prisma Client et aucun workflow claim n'est exposé.
+- La présence de `Claim`/`ContentFlag` en base ne signifie pas exposition fonctionnelle.
+
+## 8. Limites de cette version
+
+- Pas de workflow Claim/ContentFlag exposé.
+- Pas de matching IA.
+- Pas d'interface d'administration Angular complète (seule une gestion de catégories existe côté frontend, hors périmètre de ce diagramme de classes backend).
+- La messagerie est implémentée côté backend/API ; tout diagramme de séquence messagerie dédié reste à produire/valider séparément.
