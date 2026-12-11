@@ -42,6 +42,22 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'messages',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import(
+            './features/messages/pages/conversation-list/conversation-list'
+          ).then((m) => m.ConversationList),
+      },
+      {
+        path: 'messages/:id',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import(
+            './features/messages/pages/conversation-detail/conversation-detail'
+          ).then((m) => m.ConversationDetail),
+      },
+      {
         path: 'reports/create',
         canActivate: [authGuard],
         loadComponent: () =>

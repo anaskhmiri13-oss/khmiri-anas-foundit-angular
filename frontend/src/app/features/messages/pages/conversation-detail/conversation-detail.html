@@ -1,0 +1,99 @@
+<section class="conversation-page">
+  <a class="back" routerLink="/messages">← Mes messages</a>
+
+  @if (loading()) {
+    <div class="state">
+      <span class="state__icon">⏳</span>
+      <h1>Chargement de la conversation…</h1>
+    </div>
+  } @else if (notFound()) {
+    <div class="state">
+      <span class="state__icon">🔎</span>
+      <h1>Conversation introuvable</h1>
+      <p>Cette conversation n'existe pas ou ne vous est pas accessible.</p>
+      <a class="state__link" routerLink="/messages">Retour à mes messages</a>
+    </div>
+  } @else if (error()) {
+    <div class="state">
+      <span class="state__icon">⚠️</span>
+      <h1>Chargement impossible</h1>
+      <p>{{ error() }}</p>
+      <button type="button" (click)="load()">Réessayer</button>
+    </div>
+  } @else if (conversation(); as conversation) {
+    <header class="conversation-head">
+      <div class="conversation-head__main">
+        <span class="conversation-head__eyebrow">CONVERSATION</span>
+        <h1>
+          @if (conversation.report.deletedAt === null) {
+            <a [routerLink]="['/reports', conversation.report.id]">
+              {{ conversation.report.title }}
+            </a>
+          } @else {
+            {{ conversation.report.title }}
+          }
+        </h1>
+        <p>
+          Avec <strong>{{ participant(conversation).fullName }}</strong>
+        </p>
+      </div>
+      <span class="conversation-head__badge">
+        {{ conversation.report.type | reportTypeLabel }}
+      </span>
+    </header>
+
+    <div class="thread" aria-live="polite">
+      @for (message of messages(); track message.id) {
+        <article class="message" [class.message--mine]="isMine(message)">
+          <div class="message__meta">
+            <span class="message__sender">
+              {{ isMine(message) ? 'Vous' : message.sender.fullName }}
+            </span>
+            <time class="message__date" [attr.datetime]="message.createdAt">
+              {{ messageDate(message.createdAt) }}
+            </time>
+          </div>
+          <p class="message__content">{{ message.content }}</p>
+        </article>
+      } @empty {
+        <p class="thread__empty">
+          Aucun message pour le moment. Écrivez le premier.
+        </p>
+      }
+    </div>
+
+    <form class="composer" [formGroup]="form" (ngSubmit)="onSubmit()">
+      @if (sendError()) {
+        <div class="composer__error" role="alert">{{ sendError() }}</div>
+      }
+
+      <label class="composer__field">
+        <span class="composer__label">Votre message</span>
+        <textarea
+          formControlName="content"
+          rows="3"
+          maxlength="2000"
+          placeholder="Écrivez votre message…"
+        ></textarea>
+      </label>
+
+      @if (
+        form.controls.content.touched &&
+        (!form.controls.content.value.trim() || form.controls.content.invalid)
+      ) {
+        <p class="composer__hint">
+          Le message est obligatoire (2000 caractères maximum).
+        </p>
+      }
+
+      <div class="composer__footer">
+        <span class="composer__count">
+          {{ form.controls.content.value.length }}/{{ maxLength }}
+        </span>
+        <button type="submit" [disabled]="!canSend">
+          {{ sending() ? 'Envoi…' : 'Envoyer' }}
+        </button>
+      </div>
+    </form>
+  }
+</section>

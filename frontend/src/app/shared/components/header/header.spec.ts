@@ -35,7 +35,8 @@ describe('Header', () => {
     expect(fixture.nativeElement.textContent).toContain('Connexion');
     expect(fixture.nativeElement.textContent).toContain("S'inscrire");
     expect(fixture.nativeElement.textContent).not.toContain('Mes annonces');
-    expect(fixture.nativeElement.textContent).not.toContain('Déconnexion');
+    expect(fixture.nativeElement.textContent).not.toContain('Mes messages');
+    expect(fixture.nativeElement.textContent).not.toContain('DÃ©connexion');
   });
 
   it('shows the member and Mes annonces link, and clears the session on logout', async () => {
@@ -90,6 +91,6 @@ describe('Header', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/']);
     expect(readToken()).toBeNull();
-    expect(fixture.nativeElement.textContent).not.toContain('Déconnexion');
+    expect(fixture.nativeElement.textContent).not.toContain('DÃ©connexion');
   });
 });

@@ -66,6 +66,7 @@ export const openApiSpec = {
     { name: 'Authentication', description: 'Account creation, login and stateless JWT usage.' },
     { name: 'Categories', description: 'Public category list and admin-only category management.' },
     { name: 'Reports', description: 'Public lost/found reports, owner management and admin moderation.' },
+    { name: 'Conversations', description: 'Private messaging between a report owner and an interested member.' },
   ],
   paths: {
     '/api/health': {
@@ -345,6 +346,103 @@ export const openApiSpec = {
         },
       },
     },
+    '/api/conversations': {
+      get: {
+        tags: ['Conversations'],
+        operationId: 'listConversations',
+        summary: 'List conversations of the authenticated user',
+        description: 'Requires an active authenticated account. Returns conversations where the caller is either the report owner or the interested participant, ordered by most recent activity. Participant summaries never expose email, phone or passwordHash.',
+        security: bearer,
+        parameters: [
+          { name: 'itemReportId', in: 'query', description: 'Optional report identifier filter.', schema: { type: 'string' } },
+          { name: 'page', in: 'query', description: 'Defaults to 1; truncated and clamped to 1–10000.', schema: { type: 'integer', default: 1, minimum: 1, maximum: 10000 } },
+          { name: 'pageSize', in: 'query', description: 'Defaults to 20; truncated and clamped to 1–50.', schema: { type: 'integer', default: 20, minimum: 1, maximum: 50 } },
+        ],
+        responses: {
+          '200': response('Authenticated user conversations and pagination metadata.', ref('ConversationListResponse')),
+          ...errors('Unauthorized', 'Forbidden', 'InternalServerError'),
+        },
+      },
+      post: {
+        tags: ['Conversations'],
+        operationId: 'createConversation',
+        summary: 'Start a private conversation on an approved open report',
+        description: 'Requires an active authenticated account. Participants are always derived server-side from the JWT subject and the report owner; client-supplied participant identifiers are ignored. Refuses self-conversations (400 SELF_CONVERSATION), non-approved/non-open reports (400 REPORT_NOT_APPROVED / REPORT_NOT_OPEN), missing or deleted reports (404), and duplicates per report and interested user (409 CONVERSATION_EXISTS).',
+        security: bearer,
+        requestBody: body('ConversationCreateInput'),
+        responses: {
+          '201': response('Conversation created.', ref('ConversationEnvelope')),
+          ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'Conflict', 'InternalServerError'),
+        },
+      },
+    },
+    '/api/conversations/{id}': {
+      parameters: idParameter('Conversation'),
+      get: {
+        tags: ['Conversations'],
+        operationId: 'getConversation',
+        summary: 'Get a private conversation',
+        description: 'Requires an active authenticated account that is one of the two conversation participants (owner or interested user).',
+        security: bearer,
+        responses: {
+          '200': response('Conversation detail.', ref('ConversationEnvelope')),
+          ...errors('Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+    },
+    '/api/conversations/{id}/messages': {
+      parameters: idParameter('Conversation'),
+      get: {
+        tags: ['Conversations'],
+        operationId: 'listConversationMessages',
+        summary: 'List messages in a private conversation',
+        description: 'Requires an active authenticated account that is one of the two conversation participants. Returns messages in chronological order.',
+        security: bearer,
+        parameters: [
+          { name: 'page', in: 'query', description: 'Defaults to 1; truncated and clamped to 1–10000.', schema: { type: 'integer', default: 1, minimum: 1, maximum: 10000 } },
+          { name: 'pageSize', in: 'query', description: 'Defaults to 50; truncated and clamped to 1–100.', schema: { type: 'integer', default: 50, minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          '200': response('Conversation messages and pagination metadata.', ref('MessageListResponse')),
+          ...errors('Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+      post: {
+        tags: ['Conversations'],
+        operationId: 'sendConversationMessage',
+        summary: 'Send a message in a private conversation',
+        description: 'Requires an active authenticated account that is one of the two conversation participants, and the underlying report must still be non-deleted, APPROVED and OPEN. The sender is always derived from the JWT subject.',
+        security: bearer,
+        requestBody: body('MessageCreateInput'),
+        responses: {
+          '201': response('Message sent.', ref('MessageEnvelope')),
+          ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+    },
+    '/api/conversations/{id}/messages/{messageId}/read': {
+      parameters: [
+        ...idParameter('Conversation'),
+        {
+          name: 'messageId',
+          in: 'path',
+          required: true,
+          description: 'Message identifier.',
+          schema: { type: 'string' },
+        },
+      ],
+      patch: {
+        tags: ['Conversations'],
+        operationId: 'markMessageAsRead',
+        summary: 'Mark a received message as read',
+        description: 'Requires an active authenticated account that is the recipient participant of the message. Marking one\'s own message as read returns 400 CANNOT_READ_OWN_MESSAGE.',
+        security: bearer,
+        responses: {
+          '200': response('Message marked as read.', ref('MessageEnvelope')),
+          ...errors('BadRequest', 'Unauthorized', 'Forbidden', 'NotFound', 'InternalServerError'),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -352,7 +450,7 @@ export const openApiSpec = {
     },
     responses: {
       BadRequest: response(
-        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE, REPORT_NOT_APPROVED).',
+        'Request validation failed (VALIDATION_ERROR) or a business rule rejected the request (CATEGORY_UNAVAILABLE, CATEGORY_IN_USE, REPORT_NOT_APPROVED, REPORT_NOT_OPEN, SELF_CONVERSATION, CANNOT_READ_OWN_MESSAGE).',
         ref('ErrorResponse')
       ),
       Unauthorized: response(
@@ -365,7 +463,7 @@ export const openApiSpec = {
       ),
       NotFound: response('The requested resource was not found (NOT_FOUND).', ref('ErrorResponse')),
       Conflict: response(
-        'A unique value conflicts with an existing resource (EMAIL_TAKEN, CATEGORY_TAKEN, DUPLICATE).',
+        'A unique value conflicts with an existing resource (EMAIL_TAKEN, CATEGORY_TAKEN, CONVERSATION_EXISTS, DUPLICATE).',
         ref('ErrorResponse')
       ),
       InternalServerError: response(
@@ -482,6 +580,80 @@ export const openApiSpec = {
       ReportListResponse: {
         type: 'object', required: ['items', 'total', 'page', 'pageSize'], properties: {
           items: item('Report'), total: { type: 'integer' }, page: { type: 'integer' }, pageSize: { type: 'integer' },
+        },
+      },
+      ConversationCreateInput: {
+        type: 'object', required: ['itemReportId'], properties: {
+          itemReportId: { type: 'string', format: 'uuid' },
+          message: { type: 'string', minLength: 1, maxLength: 2000, description: 'Optional initial message; trimmed.' },
+        },
+      },
+      MessageCreateInput: {
+        type: 'object', required: ['content'], properties: {
+          content: { type: 'string', minLength: 1, maxLength: 2000, description: 'Trimmed by the backend.' },
+        },
+      },
+      ConversationParticipant: {
+        type: 'object', required: ['id', 'fullName'], properties: {
+          id: { type: 'string' },
+          fullName: { type: 'string' },
+        },
+      },
+      ConversationReportSummary: {
+        type: 'object', required: ['id', 'title', 'type', 'city', 'country', 'moderationStatus', 'resolutionStatus', 'deletedAt'], properties: {
+          id: { type: 'string' },
+          title: { type: 'string' },
+          type: { type: 'string', enum: ['LOST', 'FOUND'] },
+          city: { type: 'string' },
+          country: { type: 'string' },
+          moderationStatus: { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED'] },
+          resolutionStatus: { type: 'string', enum: ['OPEN', 'IN_PROGRESS', 'RESOLVED'] },
+          deletedAt: { type: 'string', format: 'date-time', nullable: true },
+        },
+      },
+      Message: {
+        type: 'object', required: ['id', 'conversationId', 'senderId', 'sender', 'content', 'readAt', 'createdAt'], properties: {
+          id: { type: 'string' },
+          conversationId: { type: 'string' },
+          senderId: { type: 'string' },
+          sender: ref('ConversationParticipant'),
+          content: { type: 'string' },
+          readAt: { type: 'string', format: 'date-time', nullable: true },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      MessageEnvelope: {
+        type: 'object', required: ['message'], properties: { message: ref('Message') },
+      },
+      MessageListResponse: {
+        type: 'object', required: ['items', 'total', 'page', 'pageSize'], properties: {
+          items: item('Message'), total: { type: 'integer' }, page: { type: 'integer' }, pageSize: { type: 'integer' },
+        },
+      },
+      Conversation: {
+        type: 'object',
+        required: ['id', 'itemReportId', 'report', 'ownerId', 'interestedUserId', 'owner', 'interestedUser', 'lastMessageAt', 'lastMessage', 'unreadCount', 'createdAt', 'updatedAt'],
+        properties: {
+          id: { type: 'string' },
+          itemReportId: { type: 'string' },
+          report: ref('ConversationReportSummary'),
+          ownerId: { type: 'string' },
+          interestedUserId: { type: 'string' },
+          owner: ref('ConversationParticipant'),
+          interestedUser: ref('ConversationParticipant'),
+          lastMessageAt: { type: 'string', format: 'date-time', nullable: true },
+          lastMessage: { allOf: [ref('Message')], nullable: true },
+          unreadCount: { type: 'integer' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      ConversationEnvelope: {
+        type: 'object', required: ['conversation'], properties: { conversation: ref('Conversation') },
+      },
+      ConversationListResponse: {
+        type: 'object', required: ['items', 'total', 'page', 'pageSize'], properties: {
+          items: item('Conversation'), total: { type: 'integer' }, page: { type: 'integer' }, pageSize: { type: 'integer' },
         },
       },
     },

@@ -13,16 +13,19 @@ export function newApp() {
 export async function makeUser(
   store: MemoryStore,
   options: {
+    fullName?: string;
     email?: string;
+    phone?: string | null;
     role?: 'MEMBER' | 'ADMIN';
     accountStatus?: 'ACTIVE' | 'SUSPENDED';
   } = {}
 ): Promise<UserRecord> {
   const email = options.email ?? 'member@example.com';
   const user = await store.createUser({
-    fullName: 'Utilisateur Test',
+    fullName: options.fullName ?? 'Utilisateur Test',
     email,
     passwordHash: await hash('password123', 10),
+    phone: options.phone,
   });
   if (options.role) user.role = options.role;
   if (options.accountStatus) user.accountStatus = options.accountStatus;

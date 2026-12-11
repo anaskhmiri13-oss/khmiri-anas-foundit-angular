@@ -67,3 +67,67 @@ export interface UserReportFilters extends ReportFilters {
   moderationStatus?: ModerationStatus;
   resolutionStatus?: ResolutionStatus;
 }
+
+export interface ConversationRecord {
+  id: string;
+  itemReportId: string;
+  ownerId: string;
+  interestedUserId: string;
+  lastMessageAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface MessageRecord {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  content: string;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ConversationParticipant {
+  id: string;
+  fullName: string;
+}
+
+export interface ConversationReportSummary {
+  id: string;
+  title: string;
+  type: ItemType;
+  city: string;
+  country: string;
+  moderationStatus: ModerationStatus;
+  resolutionStatus: ResolutionStatus;
+  deletedAt: Date | null;
+}
+
+export interface MessageView {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  sender: ConversationParticipant;
+  content: string;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+export interface ConversationView {
+  id: string;
+  itemReportId: string;
+  report: ConversationReportSummary;
+  ownerId: string;
+  interestedUserId: string;
+  owner: ConversationParticipant;
+  interestedUser: ConversationParticipant;
+  lastMessageAt: Date | null;
+  lastMessage: MessageView | null;
+  unreadCount: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ConversationFilters {
+  itemReportId?: string;
+}

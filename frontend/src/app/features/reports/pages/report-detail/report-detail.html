@@ -12,7 +12,7 @@
     </div>
   } @else if (loading()) {
     <div class="detail-empty">
-      <span>⏳</span>
+      <span>…</span>
       <h1>Chargement…</h1>
     </div>
   } @else if (report(); as report) {
@@ -77,18 +77,45 @@
 
         <div class="detail-card__notice">
           Cette annonce est publiée par un membre de la communauté et a été
-          vérifiée par notre équipe. Les demandes de mise en relation seront
-          disponibles prochainement.
+          vérifiée par notre équipe.
+          @if (canContact() || showContactLogin()) {
+            Vous pouvez contacter le propriétaire pour organiser la restitution.
+          } @else {
+            Les demandes de mise en relation seront disponibles prochainement.
+          }
         </div>
 
-        <a class="detail-card__cta" routerLink="/search">
-          Explorer les annonces
-        </a>
+        <div class="detail-card__contact">
+          @if (canContact()) {
+            <button
+              type="button"
+              class="detail-card__contact-btn"
+              [disabled]="contactLoading()"
+              (click)="contactOwner()"
+            >
+              {{ contactLoading() ? 'Ouverture…' : 'Contacter le propriétaire' }}
+            </button>
+          } @else if (showContactLogin()) {
+            <a
+              class="detail-card__contact-btn"
+              routerLink="/login"
+              [queryParams]="{ returnUrl: '/reports/' + report.id }"
+            >
+              Se connecter pour contacter le propriétaire
+            </a>
+          }
+          @if (contactError()) {
+            <p class="detail-card__error" role="alert">{{ contactError() }}</p>
+          }
+          <a class="detail-card__cta" routerLink="/search">
+            Explorer les annonces
+          </a>
+        </div>
       </div>
     </article>
   } @else {
     <div class="detail-empty">
-      <span>🔎</span>
+      <span>🔍</span>
       <h1>Annonce introuvable</h1>
       <p>Cette annonce n'existe pas ou n'est plus disponible.</p>
       <a routerLink="/search">Voir toutes les annonces</a>

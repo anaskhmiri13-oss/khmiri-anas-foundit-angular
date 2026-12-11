@@ -17,6 +17,10 @@ type ApiDocument = {
   paths: Record<string, Record<string, Operation | unknown>>;
   components: {
     securitySchemes: Record<string, { type: string; scheme: string; bearerFormat: string }>;
+    schemas: Record<
+      string,
+      { required?: string[]; properties?: Record<string, unknown> }
+    >;
   };
 };
 
@@ -42,6 +46,12 @@ const EXPECTED_OPERATIONS = [
   'DELETE /api/reports/{id}',
   'PATCH /api/reports/{id}/moderation',
   'PATCH /api/reports/{id}/resolve',
+  'GET /api/conversations',
+  'POST /api/conversations',
+  'GET /api/conversations/{id}',
+  'GET /api/conversations/{id}/messages',
+  'POST /api/conversations/{id}/messages',
+  'PATCH /api/conversations/{id}/messages/{messageId}/read',
 ];
 
 function operationsOf(document: ApiDocument) {
@@ -91,6 +101,19 @@ describe('OpenAPI document', () => {
       type: 'http',
       scheme: 'bearer',
       bearerFormat: 'JWT',
+    });
+  });
+
+  it('exposes deletedAt as a required nullable date on ConversationReportSummary', async () => {
+    const { app } = newApp();
+    const document = await fetchDocument(app);
+
+    const schema = document.components.schemas.ConversationReportSummary;
+    expect(schema.required).toContain('deletedAt');
+    expect(schema.properties?.deletedAt).toEqual({
+      type: 'string',
+      format: 'date-time',
+      nullable: true,
     });
   });
 
@@ -156,6 +179,12 @@ describe('OpenAPI document', () => {
       { method: 'DELETE', path: '/api/reports/{id}', requestPath: '/api/reports/unknown', status: 401 },
       { method: 'PATCH', path: '/api/reports/{id}/moderation', requestPath: '/api/reports/unknown/moderation', status: 401, payload: { moderationStatus: 'APPROVED' } },
       { method: 'PATCH', path: '/api/reports/{id}/resolve', requestPath: '/api/reports/unknown/resolve', status: 401 },
+      { method: 'GET', path: '/api/conversations', requestPath: '/api/conversations', status: 401 },
+      { method: 'POST', path: '/api/conversations', requestPath: '/api/conversations', status: 401, payload: {} },
+      { method: 'GET', path: '/api/conversations/{id}', requestPath: '/api/conversations/unknown', status: 401 },
+      { method: 'GET', path: '/api/conversations/{id}/messages', requestPath: '/api/conversations/unknown/messages', status: 401 },
+      { method: 'POST', path: '/api/conversations/{id}/messages', requestPath: '/api/conversations/unknown/messages', status: 401, payload: {} },
+      { method: 'PATCH', path: '/api/conversations/{id}/messages/{messageId}/read', requestPath: '/api/conversations/unknown/messages/unknown/read', status: 401 },
     ];
 
     expect(probes.map((probe) => `${probe.method} ${probe.path}`)).toEqual(EXPECTED_OPERATIONS);
